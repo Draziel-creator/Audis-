@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr" class="h-full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <script>
+      /* Immediate early cleanup of legacy caches and suppression of HMR WebSocket errors */
+      (function() {
+        try {
+          var PURGE_FLAG = 'audis_purged_for_audis_cd_v1';
+          if (!localStorage.getItem(PURGE_FLAG)) {
+            for (var i = localStorage.length - 1; i >= 0; i--) {
+              var k = localStorage.key(i);
+              if (k && (k.indexOf('firebase') !== -1 || k.indexOf('firestore') !== -1 || k.indexOf('authUser') !== -1)) {
+                localStorage.removeItem(k);
+              }
+            }
+            if (window.indexedDB) {
+              window.indexedDB.deleteDatabase('firebaseLocalStorageDb');
+              if (window.indexedDB.databases) {
+                window.indexedDB.databases().then(function(dbs) {
+                  dbs.forEach(function(db) {
+                    if (db.name && (db.name.indexOf('firebase') !== -1 || db.name.indexOf('firestore') !== -1)) {
+                      window.indexedDB.deleteDatabase(db.name);
+                    }
+                  });
+                }).catch(function() {});
+              }
+            }
+            // Clear old Service Worker cache to force download of new audis-cd bundle
+            if (window.caches) {
+              window.caches.keys().then(function(keys) {
+                keys.forEach(function(key) {
+                  if (key !== 'audis-cache-v3-audis-cd') {
+                    window.caches.delete(key);
+                  }
+                });
+              }).catch(function() {});
+            }
+            localStorage.setItem(PURGE_FLAG, 'true');
+          }
+
+          // Neutralize Vite dev WebSocket attempts so browser never logs net::ERR_CONNECTION_REFUSED
+          if (window.WebSocket) {
+            var _NativeWebSocket = window.WebSocket;
+            window.WebSocket = function(url, protocols) {
+              if (
+                typeof url === 'string' && (
+                  url.indexOf('vite-hmr') !== -1 || 
+                  url.indexOf('vite-ping') !== -1 || 
+                  protocols === 'vite-hmr' || 
+                  protocols === 'vite-ping' ||
+                  url.indexOf('__vite_hmr') !== -1
+                )
+              ) {
+                return {
+                  readyState: 3,
+                  bufferedAmount: 0,
+                  protocol: protocols || '',
+                  url: url,
+                  addEventListener: function() {},
+                  removeEventListener: function() {},
+                  dispatchEvent: function() { return false; },
+                  send: function() {},
+                  close: function() {},
+                  onopen: null,
+                  onclose: null,
+                  onerror: null,
+                  onmessage: null
+                };
+              }
+              return new _NativeWebSocket(url, protocols);
+            };
+            window.WebSocket.prototype = _NativeWebSocket.prototype;
+            window.WebSocket.CONNECTING = 0;
+            window.WebSocket.OPEN = 1;
+            window.WebSocket.CLOSING = 2;
+            window.WebSocket.CLOSED = 3;
+          }
+
+          // Filter out Vite HMR WebSocket connection errors
+          var _origErr = console.error;
+          console.error = function() {
+            var args = Array.prototype.slice.call(arguments);
+            var str = args.map(function(a) { return String(a && a.message ? a.message : a); }).join(' ');
+            if (
+              str.indexOf('WebSocket') !== -1 || 
+              str.indexOf('websocket') !== -1 || 
+              str.indexOf('__vite_hmr') !== -1 ||
+              str.indexOf('failed to connect to websocket') !== -1
+            ) {
+              return;
+            }
+            _origErr.apply(console, args);
+          };
+
+          var _origWarn = console.warn;
+          console.warn = function() {
+            var args = Array.prototype.slice.call(arguments);
+            var str = args.map(function(a) { return String(a && a.message ? a.message : a); }).join(' ');
+            if (
+              str.indexOf('WebSocket') !== -1 || 
+              str.indexOf('websocket') !== -1 || 
+              str.indexOf('__vite_hmr') !== -1 ||
+              str.indexOf('failed to connect to websocket') !== -1
+            ) {
+              return;
+            }
+            _origWarn.apply(console, args);
+          };
+        } catch (e) {}
+      })();
+    </script>
+    <title>AUDIS - Marketplace Étudiante et Professionnelle</title>
+    <meta name="description" content="AUDIS est la marketplace de référence pour étudiants, campus et commerçants professionnels à Goma, en RDC et à l'international. Vente de services, devoirs, rédaction, matériel, boutiques et produits." />
+    <meta name="keywords" content="AUDIS, AUDIS Goma, AUDIS marketplace, marketplace étudiante, commerçant, Goma, RDC, vente service, devoirs, campus, université, marketplace RDC" />
+    <link rel="canonical" href="https://audis3.vercel.app/" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://audis3.vercel.app/" />
+    <meta property="og:title" content="AUDIS - Marketplace Étudiante et Professionnelle" />
+    <meta property="og:description" content="AUDIS est la marketplace de référence pour étudiants, campus et commerçants professionnels à Goma, en RDC et à l'international. Vente de services, devoirs, rédaction, matériel, boutiques et produits." />
+    <meta property="og:image" content="https://audis3.vercel.app/favicon.png" />
+    <meta property="og:site_name" content="AUDIS" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://audis3.vercel.app/" />
+    <meta name="twitter:title" content="AUDIS - Marketplace Étudiante et Professionnelle" />
+    <meta name="twitter:description" content="AUDIS est la marketplace de référence pour étudiants, campus et commerçants professionnels à Goma, en RDC et à l'international." />
+    <meta name="twitter:image" content="https://audis3.vercel.app/favicon.png" />
+
+    <!-- Schema.org JSON-LD Structured Data for Google Indexing -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://audis3.vercel.app/#website",
+          "url": "https://audis3.vercel.app/",
+          "name": "AUDIS",
+          "alternateName": "AUDIS Marketplace",
+          "description": "Place de marché pour étudiants, campus et commerçants professionnels à Goma et à l'international.",
+          "inLanguage": "fr",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://audis3.vercel.app/?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://audis3.vercel.app/#webapp",
+          "name": "AUDIS - Marketplace Étudiante et Professionnelle",
+          "applicationCategory": "ShoppingApplication, BusinessApplication",
+          "operatingSystem": "All",
+          "url": "https://audis3.vercel.app/",
+          "description": "Plateforme web et mobile permettant aux étudiants et commerçants de vendre des services, du matériel académique et des produits professionnels en toute sécurité.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "CDF"
+          }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://audis3.vercel.app/#organization",
+          "name": "AUDIS",
+          "url": "https://audis3.vercel.app/",
+          "logo": "https://audis3.vercel.app/favicon.png",
+          "sameAs": []
+        }
+      ]
+    }
+    </script>
+
+    <meta name="theme-color" content="#09090b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  </head>
+  <body class="h-full font-sans antialiased selection:bg-emerald-500 selection:text-black theme-dark">
+    <div id="root" class="h-full"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

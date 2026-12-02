@@ -1,0 +1,804 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile in AUDIS marketplace",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "followers": { "type": "array" },
+        "following": { "type": "array" },
+        "bio": { "type": "string" },
+        "campus": { "type": "string" },
+        "faculty": { "type": "string" },
+        "country": { "type": "string" },
+        "city": { "type": "string" },
+        "phone": { "type": "string" },
+        "accountType": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "parrainId": { "type": "string" },
+        "totalPoints": { "type": "number" },
+        "niveauClient": { "type": "string" },
+        "niveauVendeur": { "type": "string" },
+        "niveauCreator": { "type": "string" },
+        "friendsModalLastDismissedAt": { "type": "string" },
+        "watchedVideosCount": { "type": "number" },
+        "links": { "type": "array" },
+        "msgPasscodeEnabled": { "type": "boolean" },
+        "msgPasscodePin": { "type": "string" },
+        "msgBiometricEnabled": { "type": "boolean" },
+        "isPro": { "type": "boolean" },
+        "proLifetime": { "type": "boolean" },
+        "proBonusBoostEndsAt": { "type": "string", "format": "date-time" },
+        "liveLikesTotal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "isPremium"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Student service or product listing in AUDIS",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "type": { "type": "string" },
+        "category": { "type": "string" },
+        "price": { "type": "number" },
+        "status": { "type": "string" },
+        "deadline": { "type": "string" },
+        "likes": { "type": "number" },
+        "ownerName": { "type": "string" },
+        "ownerPhoto": { "type": "string" },
+        "ownerIsPremium": { "type": "boolean" },
+        "ambassadorDiscountPercent": { "type": "number" },
+        "ambassadorDiscountUpdatedAt": { "type": "string", "format": "date-time" },
+        "viewCount": { "type": "number" },
+        "viewsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "category", "price", "status"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "Favorite bookmark by a student (service/product or video)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "serviceId": { "type": "string" },
+        "kind": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "videoSnapshot": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "serviceId"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Direct conversation or WhatsApp-style group between AUDIS users",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "isOfficialGroup": { "type": "boolean" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "participants": { "type": "array" },
+        "groupAdmins": { "type": "array" },
+        "groupCreatedBy": { "type": "string" },
+        "onlyAdminsCanPost": { "type": "boolean" },
+        "onlyAdminsCanEditInfo": { "type": "boolean" },
+        "onlyAdminsCanAddMembers": { "type": "boolean" },
+        "onlyAdminsCanStartCall": { "type": "boolean" },
+        "approveNewMembers": { "type": "boolean" },
+        "inviteLinkEnabled": { "type": "boolean" },
+        "inviteToken": { "type": "string" },
+        "ephemeralDuration": { "type": "number" },
+        "mutedBy": { "type": "array" },
+        "hideMemberNumbers": { "type": "boolean" },
+        "pendingMemberIds": { "type": "array" },
+        "typingStatus": { "type": "object" },
+        "lastMessage": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "unreadCounts": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participants"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single chat message in a conversation or group",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "type": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileSize": { "type": "number" },
+        "fileMime": { "type": "string" },
+        "isGif": { "type": "boolean" },
+        "videoShape": { "type": "string" },
+        "viewOnce": { "type": "boolean" },
+        "viewOnceOpenedBy": { "type": "array" },
+        "viewOnceExpiredBy": { "type": "array" },
+        "viewOnceExpired": { "type": "boolean" },
+        "read": { "type": "boolean" },
+        "isRead": { "type": "boolean" },
+        "delivered": { "type": "boolean" },
+        "deletedFor": { "type": "array" },
+        "deletedForAll": { "type": "boolean" },
+        "forwarded": { "type": "boolean" },
+        "ephemeralExpiresAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "text"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Reviews and ratings left for a service or a seller",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string" },
+        "serviceTitle": { "type": "string" },
+        "sellerId": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "buyerPhoto": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "reviewType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "buyerId", "buyerName", "rating", "comment"]
+    },
+    "Call": {
+      "title": "Call",
+      "description": "Real-time 1-to-1 or Group call session signaling",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string" },
+        "callerName": { "type": "string" },
+        "callerPhoto": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "receiverName": { "type": "string" },
+        "receiverPhoto": { "type": "string" },
+        "isGroupCall": { "type": "boolean" },
+        "groupId": { "type": "string" },
+        "groupName": { "type": "string" },
+        "participants": { "type": "array" },
+        "joinedParticipants": { "type": "array" },
+        "type": { "type": "string" },
+        "channelName": { "type": "string" },
+        "meetingId": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerId", "receiverId", "type", "channelName", "status"]
+    },
+    "CallHistory": {
+      "title": "CallHistory",
+      "description": "Completed or missed call history entry visible to caller and receiver",
+      "type": "object",
+      "properties": {
+        "callId": { "type": "string" },
+        "callerId": { "type": "string" },
+        "callerName": { "type": "string" },
+        "callerPhoto": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "receiverName": { "type": "string" },
+        "receiverPhoto": { "type": "string" },
+        "participants": { "type": "array" },
+        "type": { "type": "string" },
+        "status": { "type": "string" },
+        "duration": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callId", "callerId", "receiverId", "type", "status"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app push notification payload for incoming calls, follows, products, videos, badges, and PIN recovery",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "callerId": { "type": "string" },
+        "callerName": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhoto": { "type": "string" },
+        "channelName": { "type": "string" },
+        "meetingId": { "type": "string" },
+        "type": { "type": "string" },
+        "isVideo": { "type": "boolean" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "productId": { "type": "string" },
+        "videoId": { "type": "string" },
+        "badgeName": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "url": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "type"]
+    },
+    "MediaComment": {
+      "title": "MediaComment",
+      "description": "Comment (text, audio, or image) on a Worker media item or status",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string" },
+        "videoId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "isPro": { "type": "boolean" },
+        "creatorStarsBadge": { "type": "string" },
+        "text": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "r2Key": { "type": "string" },
+        "audioDuration": { "type": "number" },
+        "likes": { "type": "number" },
+        "parentId": { "type": "string" },
+        "replyToName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaId", "userId", "userName"]
+    },
+    "Channel": {
+      "title": "Channel",
+      "description": "Broadcast channel with real Firestore subscriber list and admin controls",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "isOfficial": { "type": "boolean" },
+        "adminId": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "followerIds": { "type": "array" },
+        "subscribersCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "adminId"]
+    },
+    "ChannelPost": {
+      "title": "ChannelPost",
+      "description": "Post published inside a broadcast channel",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "type": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "reactions": { "type": "object" },
+        "views": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channelId", "senderId"]
+    },
+    "ChannelMessage": {
+      "title": "ChannelMessage",
+      "description": "Worker-written media or post entry for a broadcast channel",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerDisplayName": { "type": "string" },
+        "kind": { "type": "string" },
+        "url": { "type": "string" },
+        "r2Key": { "type": "string" },
+        "caption": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channelId", "ownerId"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Live shopping or store order placed by a buyer",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "liveId": { "type": "string" },
+        "liveTitle": { "type": "string" },
+        "source": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "productImage": { "type": "string" },
+        "quantity": { "type": "number" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "sellerId": { "type": "string" },
+        "sellerName": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "buyerId", "sellerId", "amount", "status"]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "VisaPay or International Bank-to-Bank payment submission awaiting admin validation",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "pack": { "type": "string" },
+        "billingCycle": { "type": "string" },
+        "durationDays": { "type": "number" },
+        "boostDurationDays": { "type": "number" },
+        "boostType": { "type": "string" },
+        "targetProductId": { "type": "string" },
+        "targetVideoId": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentChannel": { "type": "string" },
+        "internationalProvider": { "type": "string" },
+        "proofImageUrl": { "type": "string" },
+        "cardCaptureUrl": { "type": "string" },
+        "idCardFrontUrl": { "type": "string" },
+        "idCardBackUrl": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "pack", "amount", "proofImageUrl", "status"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Active subscription packs, Pro lifetime & bonus boost, live monthly quota, and boost state for a user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "pack": { "type": "string" },
+        "billingCycle": { "type": "string" },
+        "status": { "type": "string" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "proLifetime": { "type": "boolean" },
+        "proBonusBoostEndsAt": { "type": "string", "format": "date-time" },
+        "liveProActive": { "type": "boolean" },
+        "iaProActive": { "type": "boolean" },
+        "boostIsActive": { "type": "boolean" },
+        "freeLivesUsedThisMonth": { "type": "number" },
+        "liveHoursUsedThisMonth": { "type": "number" },
+        "currentMonthKey": { "type": "string" }
+      },
+      "required": ["userId"]
+    },
+    "DailyRoom": {
+      "title": "DailyRoom",
+      "description": "Permanent Daily.co live room document assigned per seller",
+      "type": "object",
+      "properties": {
+        "vendeurId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "roomUrl": { "type": "string" },
+        "domain": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["vendeurId", "roomName", "roomUrl"]
+    },
+    "LiveStream": {
+      "title": "LiveStream",
+      "description": "Active or ended Daily.co live stream session in Firestore",
+      "type": "object",
+      "properties": {
+        "liveId": { "type": "string" },
+        "vendeurId": { "type": "string" },
+        "vendeurNom": { "type": "string" },
+        "roomName": { "type": "string" },
+        "roomUrl": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "status": { "type": "string" },
+        "viewerCount": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "liveMaxEndMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["liveId", "vendeurId", "roomName", "roomUrl", "status"]
+    },
+    "SpeakerRequest": {
+      "title": "SpeakerRequest",
+      "description": "Spectator request-to-speak state (60s mic approval) inside a live",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "status": { "type": "string" },
+        "approvedUntilMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "status"]
+    },
+    "Ambassador": {
+      "title": "Ambassador",
+      "description": "User ambassador summary, levels, counters, and leaderboard profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "accountType": { "type": "string" },
+        "invitesTotales": { "type": "number" },
+        "invitesActives": { "type": "number" },
+        "invitesValideesClient": { "type": "number" },
+        "invitesValideesVendeur": { "type": "number" },
+        "totalPoints": { "type": "number" },
+        "niveauClient": { "type": "string" },
+        "niveauVendeur": { "type": "string" },
+        "niveauCreator": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "referralCode", "totalPoints", "niveauClient"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Referral attribution record with anti-fake activity validation conditions",
+      "type": "object",
+      "properties": {
+        "parrainId": { "type": "string" },
+        "parrainCode": { "type": "string" },
+        "filleulId": { "type": "string" },
+        "filleulName": { "type": "string" },
+        "filleulPhoto": { "type": "string" },
+        "programmeOrigine": { "type": "string" },
+        "source": { "type": "string" },
+        "status": { "type": "string" },
+        "statut": { "type": "string" },
+        "conditions": { "type": "object" },
+        "dateInscription": { "type": "string", "format": "date-time" },
+        "validatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parrainId", "filleulId", "status"]
+    },
+    "Boost": {
+      "title": "Boost",
+      "description": "Earned or active profile/listing visibility boost",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "source": { "type": "string" },
+        "durationDays": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["userId", "source", "active"]
+    },
+    "CreatorStats": {
+      "title": "CreatorStats",
+      "description": "Creator Stars performance metrics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "scoreSemaine": { "type": "number" },
+        "videosPubliees": { "type": "number" },
+        "niveauCreator": { "type": "string" }
+      },
+      "required": ["userId"]
+    },
+    "CreatorWeeklyRanking": {
+      "title": "CreatorWeeklyRanking",
+      "description": "Weekly leaderboard snapshot for Creator Stars",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weekKey": { "type": "string" },
+        "score": { "type": "number" },
+        "rank": { "type": "number" }
+      },
+      "required": ["userId", "weekKey", "score"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Community ambassador and creator challenge state",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "program": { "type": "string" },
+        "targetCount": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["title", "program", "active"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "Instant unidirectional follow relationship (followerId_followingId)",
+      "type": "object",
+      "properties": {
+        "followerId": { "type": "string" },
+        "followingId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerId", "followingId"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Blocked user record (blockerId_blockedId)",
+      "type": "object",
+      "properties": {
+        "blockerId": { "type": "string" },
+        "blockedId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockerId", "blockedId"]
+    },
+    "Music": {
+      "title": "Music",
+      "description": "Community artist music track published in AUDIS Musiques approuvées",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "artistName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "duration": { "type": "number" },
+        "authorizedForAll": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "artistName", "ownerId", "photoUrl", "audioUrl", "authorizedForAll"]
+    },
+    "VideoMusicLink": {
+      "title": "VideoMusicLink",
+      "description": "Studio metadata (music attribution, overlays, timeline clips, visibility, pinned products, subtitles, hashtags, location) linked to a Worker video mediaId",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "musicTrack": { "type": "object" },
+        "thumbnailUrl": { "type": "string" },
+        "subtitles": { "type": "string" },
+        "subtitleLanguage": { "type": "string" },
+        "videoFilters": { "type": "string" },
+        "speed": { "type": "number" },
+        "visibility": { "type": "string" },
+        "composerMode": { "type": "string" },
+        "muteOriginalAudio": { "type": "boolean" },
+        "originalVolume": { "type": "number" },
+        "musicVolume": { "type": "number" },
+        "timelineClips": { "type": "array" },
+        "overlayClips": { "type": "array" },
+        "pinnedProducts": { "type": "array" },
+        "hashtags": { "type": "array" },
+        "region": { "type": "string" },
+        "country": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaId", "ownerId"]
+    },
+    "Hashtag": {
+      "title": "Hashtag",
+      "description": "Shared hashtag catalog for autocomplete and usage counts",
+      "type": "object",
+      "properties": {
+        "tag": { "type": "string" },
+        "count": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tag", "count"]
+    },
+    "RegionStat": {
+      "title": "RegionStat",
+      "description": "Worldwide country and region directory with usage counts",
+      "type": "object",
+      "properties": {
+        "countryCode": { "type": "string" },
+        "countryName": { "type": "string" },
+        "regionName": { "type": "string" },
+        "count": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["regionName", "count"]
+    },
+    "MediaLike": {
+      "title": "MediaLike",
+      "description": "Persistent per-user like record for a Reels video",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "videoId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mediaId"]
+    },
+    "CommentLike": {
+      "title": "CommentLike",
+      "description": "Persistent per-user like record for a video comment",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "commentId": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "commentId", "mediaId"]
+    },
+    "MediaStat": {
+      "title": "MediaStat",
+      "description": "Persistent share counter snapshot per video mediaId",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string" },
+        "shareCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaId", "shareCount"]
+    },
+    "ServiceView": {
+      "title": "ServiceView",
+      "description": "Real product/service view log for seller analytics & provenance",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "viewerId": { "type": "string" },
+        "source": { "type": "string" },
+        "dayKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceId", "ownerId", "viewerId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Student user profiles"
+    },
+    "/services/{serviceId}": {
+      "schema": "Service",
+      "description": "Listings of services and products by students"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Student reviews and feedback on services and sellers"
+    },
+    "/favorites/{favoriteId}": {
+      "schema": "Favorite",
+      "description": "User favorite services mappings"
+    },
+    "/chats/{chatId}": {
+      "schema": "Chat",
+      "description": "One-on-one conversation between two students"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages sent inside a conversation"
+    },
+    "/calls/{callId}": {
+      "schema": "Call",
+      "description": "Real-time call signaling and status between caller and receiver"
+    },
+    "/call_history/{historyId}": {
+      "schema": "CallHistory",
+      "description": "Call history logs scoped to caller and receiver"
+    },
+    "/user_notifications/{notifId}": {
+      "schema": "UserNotification",
+      "description": "Incoming call and follow notification records for recipients"
+    },
+    "/media_comments/{commentId}": {
+      "schema": "MediaComment",
+      "description": "User comments on Worker media items and statuses"
+    },
+    "/channels/{channelId}": {
+      "schema": "Channel",
+      "description": "AUDIS broadcast channels and subscriber records"
+    },
+    "/channels/{channelId}/posts/{postId}": {
+      "schema": "ChannelPost",
+      "description": "Broadcast channel posts published by channel admins"
+    },
+    "/channel_messages/{msgId}": {
+      "schema": "ChannelMessage",
+      "description": "Worker-persisted media messages for broadcast channels"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Orders from Live Shopping and Storefront"
+    },
+    "/payment_requests/{requestId}": {
+      "schema": "PaymentRequest",
+      "description": "VisaPay payment proof submissions for packs and boosts"
+    },
+    "/subscriptions/{userId}": {
+      "schema": "Subscription",
+      "description": "User subscription status and monthly live allowances"
+    },
+    "/daily_rooms/{vendeurId}": {
+      "schema": "DailyRoom",
+      "description": "Permanent Daily.co room URL per seller (joka-[vendeurId])"
+    },
+    "/lives/{liveId}": {
+      "schema": "LiveStream",
+      "description": "Live sessions linked to the seller's permanent Daily.co room"
+    },
+    "/lives/{liveId}/speakerRequests/{requestId}": {
+      "schema": "SpeakerRequest",
+      "description": "Real-time spectator mic requests (60s approval)"
+    },
+    "/ambassadors/{userId}": {
+      "schema": "Ambassador",
+      "description": "Ambassador summary counters, levels, and leaderboard data"
+    },
+    "/referrals/{referralId}": {
+      "schema": "Referral",
+      "description": "Referral attribution and 4-step anti-fake validation tracking"
+    },
+    "/boosts/{boostId}": {
+      "schema": "Boost",
+      "description": "Profile and shop boosts unlocked by ambassador milestones"
+    },
+    "/creatorStats/{userId}": {
+      "schema": "CreatorStats",
+      "description": "Creator Stars metrics per creator"
+    },
+    "/creatorWeeklyRanking/{rankingId}": {
+      "schema": "CreatorWeeklyRanking",
+      "description": "Weekly Creator Stars ranking entries"
+    },
+    "/challenges/{challengeId}": {
+      "schema": "Challenge",
+      "description": "Community ambassador challenges"
+    },
+    "/follows/{followId}": {
+      "schema": "Follow",
+      "description": "Canonical instant follow relationships across AUDIS"
+    },
+    "/blocked/{blockId}": {
+      "schema": "BlockedUser",
+      "description": "Blocked user pairs preventing follows and visibility"
+    },
+    "/musics/{musicId}": {
+      "schema": "Music",
+      "description": "Community artist songs uploaded to R2 and shared across AUDIS Reels"
+    },
+    "/video_music/{mediaId}": {
+      "schema": "VideoMusicLink",
+      "description": "Studio edits and music attribution per published video mediaId"
+    },
+    "/media_likes/{likeId}": {
+      "schema": "MediaLike",
+      "description": "Per-user Reels video like memory"
+    },
+    "/comment_likes/{likeId}": {
+      "schema": "CommentLike",
+      "description": "Per-user video comment like memory"
+    },
+    "/media_stats/{statId}": {
+      "schema": "MediaStat",
+      "description": "Persistent share counts per video"
+    },
+    "/hashtags/{tagId}": {
+      "schema": "Hashtag",
+      "description": "Hashtag autocomplete index and usage counters"
+    },
+    "/regions/{regionId}": {
+      "schema": "RegionStat",
+      "description": "Worldwide country/region discovery index and usage counters"
+    },
+    "/service_views/{viewId}": {
+      "schema": "ServiceView",
+      "description": "Product and service view events for Finance & Stats analytics"
+    }
+  }
+}

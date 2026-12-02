@@ -1,0 +1,517 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* THEME SYSTEM STYLES (REAL-TIME APPLIED TO APP & SITE WITH ADAPTIVE CONTRAST) */
+
+/* Base smooth background/color transition without ever altering media/images/videos */
+body {
+  background-color: var(--audis-bg, #09090b);
+  color: var(--audis-text-primary, #f4f4f5);
+}
+
+/* ==========================================================================
+   1. LIGHT & LIGHT-CUSTOM ADAPTIVE HIGH-CONTRAST MODE
+   ========================================================================== */
+body[data-theme-mode="light"] {
+  background-color: var(--audis-bg, #f8fafc) !important;
+  color: var(--audis-text-primary, #0f172a) !important;
+}
+
+body[data-theme-mode="light"] #root,
+body[data-theme-mode="light"] .bg-zinc-950:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-slate-950:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="bg-zinc-950"]:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  background-color: var(--audis-bg, #f8fafc) !important;
+  color: var(--audis-text-primary, #0f172a);
+}
+
+body[data-theme-mode="light"] .bg-zinc-900:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-slate-900:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-neutral-900:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-gray-900:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="bg-zinc-900"]:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  background-color: var(--audis-surface-1, #ffffff) !important;
+  color: var(--audis-text-primary, #0f172a);
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
+}
+
+body[data-theme-mode="light"] .bg-zinc-800:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-slate-800:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="bg-zinc-800"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-zinc-850:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  background-color: var(--audis-surface-2, #f1f5f9) !important;
+  color: var(--audis-text-primary, #0f172a);
+}
+
+/* Ensure dark-surface and pure-white buttons stay clearly bounded and readable on light backgrounds */
+body[data-theme-mode="light"] button.bg-white:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] a.bg-white:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  border: 1px solid var(--audis-border, rgba(15, 23, 42, 0.2)) !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+body[data-theme-mode="light"] button[class*="bg-zinc-9"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] button[class*="bg-zinc-8"]:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  border-color: var(--audis-border, rgba(15, 23, 42, 0.18)) !important;
+  color: var(--audis-text-primary, #0f172a) !important;
+}
+
+/* Translucent white overlays on dark surfaces become crisp translucent dark on light surfaces */
+body[data-theme-mode="light"] .bg-white\/5:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-white\/\[0\.06\]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-white\/\[0\.08\]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .bg-white\/10:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  background-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Subtle dark gradient cards (outside vivid CTA buttons and media overlays) adapt cleanly */
+body[data-theme-mode="light"] [class*="from-zinc-9"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="from-blue-950"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="from-indigo-950"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="from-rose-9"]:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  background-image: none !important;
+  background-color: var(--audis-surface-1, #ffffff) !important;
+  color: var(--audis-text-primary, #0f172a);
+}
+
+/* Borders on light backgrounds */
+body[data-theme-mode="light"] .border-zinc-900:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .border-zinc-800:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .border-zinc-700:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="border-zinc-800"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="border-zinc-700"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .border-white\/10:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .border-white\/15:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .border-white\/20:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .ring-zinc-800:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  border-color: var(--audis-border, rgba(15, 23, 42, 0.16)) !important;
+  --tw-ring-color: var(--audis-border, rgba(15, 23, 42, 0.16)) !important;
+}
+
+body[data-theme-mode="light"] .divide-zinc-800 > :not(:last-child),
+body[data-theme-mode="light"] [class*="divide-zinc-800"] > :not(:last-child) {
+  border-color: var(--audis-border, rgba(15, 23, 42, 0.14)) !important;
+}
+
+/* Primary & secondary text contrast on light surfaces (:where keeps low specificity so vivid button overrides win cleanly) */
+body[data-theme-mode="light"] .text-white:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] [class*="text-white/"]:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-zinc-100:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-slate-100:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-neutral-100:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-gray-100:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: var(--audis-text-primary, #0f172a) !important;
+}
+
+/* Hover text never turns invisible white on light surfaces */
+body[data-theme-mode="light"] .hover\:text-white:hover:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .hover\:text-zinc-200:hover:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .hover\:text-zinc-300:hover:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: var(--audis-text-primary, #0f172a) !important;
+}
+
+/* Vivid solid/gradient action buttons keep crisp white text & icons on light themes */
+body[data-theme-mode="light"] :where([class*="bg-blue-6"], [class*="bg-blue-5"], [class*="bg-emerald-6"], [class*="bg-emerald-5"], [class*="bg-teal-6"], [class*="bg-rose-6"], [class*="bg-rose-5"], [class*="bg-red-6"], [class*="bg-purple-6"], [class*="bg-violet-6"], [class*="bg-indigo-6"], [class*="bg-sky-5"], [class*="bg-sky-6"], [class*="bg-[#25D366]"], [class*="from-blue-6"], [class*="from-indigo-6"], [class*="from-purple-6"], [class*="from-violet-6"], [class*="from-rose-6"], [class*="from-red-6"], [class*="from-emerald-6"], [class*="from-teal-6"]):not(.audis-media-overlay) {
+  color: #ffffff !important;
+}
+body[data-theme-mode="light"] :where([class*="bg-blue-6"], [class*="bg-blue-5"], [class*="bg-emerald-6"], [class*="bg-emerald-5"], [class*="bg-teal-6"], [class*="bg-rose-6"], [class*="bg-rose-5"], [class*="bg-red-6"], [class*="bg-purple-6"], [class*="bg-violet-6"], [class*="bg-indigo-6"], [class*="bg-sky-5"], [class*="bg-sky-6"], [class*="bg-[#25D366]"], [class*="from-blue-6"], [class*="from-indigo-6"], [class*="from-purple-6"], [class*="from-violet-6"], [class*="from-rose-6"], [class*="from-red-6"], [class*="from-emerald-6"], [class*="from-teal-6"]) :where(.text-white, [class*="text-white/"], .text-zinc-100, .text-zinc-200, .text-zinc-300) {
+  color: #ffffff !important;
+}
+body[data-theme-mode="light"] :where([class*="bg-amber-4"], [class*="bg-amber-5"], [class*="from-amber-4"], [class*="from-amber-5"]) {
+  color: #0f172a !important;
+}
+
+body[data-theme-mode="light"] .text-zinc-200:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-zinc-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-slate-200:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-slate-300:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: var(--audis-text-secondary, #1e293b) !important;
+}
+
+body[data-theme-mode="light"] .text-zinc-400:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-zinc-500:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-zinc-600:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: var(--audis-text-muted, #475569) !important;
+}
+
+/* Pastel accent shades darkened for accessible contrast on light/white surfaces */
+body[data-theme-mode="light"] .text-rose-200:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-rose-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-rose-400:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: #be123c !important;
+}
+body[data-theme-mode="light"] .text-blue-200:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-blue-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-blue-400:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-sky-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-sky-400:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: #1d4ed8 !important;
+}
+body[data-theme-mode="light"] .text-emerald-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-emerald-400:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: #047857 !important;
+}
+body[data-theme-mode="light"] .text-amber-200:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-amber-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-amber-400:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: #b45309 !important;
+}
+body[data-theme-mode="light"] .text-purple-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-purple-400:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-indigo-300:not(:where(.audis-media-overlay, .audis-media-overlay *)),
+body[data-theme-mode="light"] .text-indigo-400:not(:where(.audis-media-overlay, .audis-media-overlay *)) {
+  color: #6d28d9 !important;
+}
+
+body[data-theme-mode="light"] input:not([type="range"]),
+body[data-theme-mode="light"] textarea,
+body[data-theme-mode="light"] select {
+  background-color: var(--audis-input-bg, #ffffff) !important;
+  color: var(--audis-text-primary, #0f172a) !important;
+  border-color: var(--audis-input-border, #cbd5e1) !important;
+}
+body[data-theme-mode="light"] input::placeholder,
+body[data-theme-mode="light"] textarea::placeholder {
+  color: #64748b !important;
+}
+body[data-theme-mode="light"] .glass-panel {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(203, 213, 225, 0.9) !important;
+  color: #0f172a !important;
+}
+
+/* Strictly preserve photos/videos and dark media overlays even in light mode */
+.audis-media-overlay {
+  color: #ffffff;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-white,
+body[data-theme-mode="light"] .audis-media-overlay [class*="text-white/"] {
+  color: #ffffff !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-zinc-100,
+body[data-theme-mode="light"] .audis-media-overlay .text-zinc-200 {
+  color: #e4e4e7 !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-zinc-300 {
+  color: #d4d4d8 !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-blue-300 {
+  color: #93c5fd !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-blue-400 {
+  color: #60a5fa !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-amber-300 {
+  color: #fcd34d !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-amber-400 {
+  color: #fbbf24 !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-emerald-300 {
+  color: #6ee7b7 !important;
+}
+body[data-theme-mode="light"] .audis-media-overlay .text-rose-300 {
+  color: #fda4af !important;
+}
+
+/* ==========================================================================
+   2. BLUE SAPPHIRE THEME
+   ========================================================================== */
+body.theme-blue {
+  background-color: #020617 !important;
+  color: #f8fafc !important;
+}
+body.theme-blue #root,
+body.theme-blue .bg-zinc-950:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-blue [class*="bg-zinc-950"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #020617 !important;
+  color: #f8fafc;
+}
+body.theme-blue .bg-zinc-900:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-blue [class*="bg-zinc-900"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #0b1329 !important;
+  color: #f8fafc;
+}
+body.theme-blue .bg-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-blue [class*="bg-zinc-800"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #121f42 !important;
+  color: #f8fafc;
+}
+body.theme-blue .border-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-blue .border-zinc-700:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  border-color: #1e293b !important;
+}
+body.theme-blue .text-zinc-500:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-blue .text-zinc-400:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  color: #94a3b8 !important;
+}
+
+/* ==========================================================================
+   3. CRIMSON RUBY THEME
+   ========================================================================== */
+body.theme-crimson {
+  background-color: #120205 !important;
+  color: #fff1f2 !important;
+}
+body.theme-crimson #root,
+body.theme-crimson .bg-zinc-950:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-crimson [class*="bg-zinc-950"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #120205 !important;
+  color: #fff1f2;
+}
+body.theme-crimson .bg-zinc-900:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-crimson [class*="bg-zinc-900"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #24070e !important;
+  color: #fff1f2;
+}
+body.theme-crimson .bg-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-crimson [class*="bg-zinc-800"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #3b0e17 !important;
+  color: #fff1f2;
+}
+body.theme-crimson .border-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-crimson .border-zinc-700:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  border-color: #5b1624 !important;
+}
+body.theme-crimson .text-zinc-500:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-crimson .text-zinc-400:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  color: #fda4af !important;
+}
+
+/* ==========================================================================
+   4. VIOLET AMETHYST THEME
+   ========================================================================== */
+body.theme-violet {
+  background-color: #0a0214 !important;
+  color: #faf5ff !important;
+}
+body.theme-violet #root,
+body.theme-violet .bg-zinc-950:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-violet [class*="bg-zinc-950"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #0a0214 !important;
+  color: #faf5ff;
+}
+body.theme-violet .bg-zinc-900:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-violet [class*="bg-zinc-900"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #17062e !important;
+  color: #faf5ff;
+}
+body.theme-violet .bg-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-violet [class*="bg-zinc-800"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: #2a0c4f !important;
+  color: #faf5ff;
+}
+body.theme-violet .border-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-violet .border-zinc-700:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  border-color: #4c1d95 !important;
+}
+body.theme-violet .text-zinc-500:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-violet .text-zinc-400:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  color: #d8b4fe !important;
+}
+
+/* ==========================================================================
+   5. DARK ONYX THEME (DEFAULT)
+   ========================================================================== */
+body.theme-dark {
+  background-color: #09090b !important;
+  color: #f4f4f5 !important;
+}
+
+/* ==========================================================================
+   6. COUTUME CUSTOM DYNAMIC THEME (DARK VARIANT — LIGHT VARIANT HANDLED ABOVE)
+   ========================================================================== */
+body.theme-custom.theme-custom-dark {
+  background-color: var(--audis-bg, #09090b) !important;
+  color: var(--audis-text-primary, #f8fafc) !important;
+}
+body.theme-custom.theme-custom-dark #root,
+body.theme-custom.theme-custom-dark .bg-zinc-950:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark [class*="bg-zinc-950"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: var(--audis-bg, #09090b) !important;
+  color: var(--audis-text-primary, #f8fafc);
+}
+body.theme-custom.theme-custom-dark .bg-zinc-900:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark [class*="bg-zinc-900"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: var(--audis-surface-1, #18181b) !important;
+  color: var(--audis-text-primary, #f8fafc);
+}
+body.theme-custom.theme-custom-dark .bg-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark [class*="bg-zinc-800"]:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark .bg-zinc-850:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  background-color: var(--audis-surface-2, #27272a) !important;
+  color: var(--audis-text-primary, #f8fafc);
+}
+body.theme-custom.theme-custom-dark .border-zinc-800:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark .border-zinc-700:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark [class*="border-zinc-800"]:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark [class*="border-zinc-700"]:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  border-color: var(--audis-border, rgba(255, 255, 255, 0.16)) !important;
+}
+body.theme-custom.theme-custom-dark .divide-zinc-800 > :not(:last-child),
+body.theme-custom.theme-custom-dark [class*="divide-zinc-800"] > :not(:last-child) {
+  border-color: var(--audis-border, rgba(255, 255, 255, 0.16)) !important;
+}
+body.theme-custom.theme-custom-dark .text-white:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark .text-zinc-100:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  color: var(--audis-text-primary, #f8fafc) !important;
+}
+body.theme-custom.theme-custom-dark .text-zinc-200:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark .text-zinc-300:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  color: var(--audis-text-secondary, #e2e8f0) !important;
+}
+body.theme-custom.theme-custom-dark .text-zinc-400:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark .text-zinc-500:not(.audis-media-overlay):not(.audis-media-overlay *),
+body.theme-custom.theme-custom-dark .text-zinc-600:not(.audis-media-overlay):not(.audis-media-overlay *) {
+  color: var(--audis-text-muted, #cbd5e1) !important;
+}
+body.theme-custom.theme-custom-dark input,
+body.theme-custom.theme-custom-dark textarea,
+body.theme-custom.theme-custom-dark select {
+  background-color: var(--audis-input-bg, #09090b) !important;
+  color: var(--audis-text-primary, #f8fafc) !important;
+  border-color: var(--audis-input-border, rgba(255, 255, 255, 0.22)) !important;
+}
+body.theme-custom.theme-custom-dark .glass-panel {
+  background: var(--audis-surface-1, rgba(18, 18, 22, 0.85)) !important;
+  border-color: var(--audis-border, rgba(255, 255, 255, 0.14)) !important;
+  color: var(--audis-text-primary, #f8fafc) !important;
+}
+
+/* Hide scrollbars for slick mobile look while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Glassmorphism utility */
+.glass-panel {
+  background: rgba(18, 18, 22, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-panel-light {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+@keyframes floatHeart {
+  0% {
+    transform: translateY(0) scale(0.8);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-80px) scale(1.2) rotate(-15deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-200px) scale(1.5) rotate(15deg);
+    opacity: 0;
+  }
+}
+
+.animate-float-heart {
+  animation: floatHeart 1.8s ease-out forwards;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 8s linear infinite;
+}
+
+/* AUDIS.AI subtle continuous rainbow backdrop (8% - 12% opacity max, chat space only) */
+@keyframes audisRainbowDrift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.audis-ai-rainbow-bg {
+  background: linear-gradient(
+    125deg,
+    rgba(239, 68, 68, 0.11),
+    rgba(249, 115, 22, 0.10),
+    rgba(234, 179, 8, 0.09),
+    rgba(34, 197, 94, 0.10),
+    rgba(59, 130, 246, 0.11),
+    rgba(139, 92, 246, 0.11),
+    rgba(239, 68, 68, 0.11)
+  );
+  background-size: 360% 360%;
+  animation: audisRainbowDrift 26s ease-in-out infinite;
+}
+
+/* AUDIS.AI gray thinking text with horizontal left-to-right mirror light sweep */
+@keyframes audisMirrorSweep {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+.audis-mirror-text {
+  background: linear-gradient(
+    90deg,
+    #71717a 0%,
+    #9ca3af 38%,
+    #f4f4f5 50%,
+    #9ca3af 62%,
+    #71717a 100%
+  );
+  background-size: 200% auto;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: audisMirrorSweep 1.65s linear infinite;
+}
+
+@keyframes reelsMusicMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  15% {
+    transform: translateX(0%);
+  }
+  85% {
+    transform: translateX(-45%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.animate-reels-marquee {
+  display: inline-block;
+  white-space: nowrap;
+  animation: reelsMusicMarquee 10s linear infinite;
+}
