@@ -4,6 +4,7 @@
  */
 
 import { auth, db, doc, updateDoc, serverTimestamp } from '../firebase/firebase';
+import { checkRealInternetConnection } from '../utils/network';
 
 let presenceInterval: any = null;
 
@@ -17,7 +18,21 @@ export function initUserPresence(userId: string) {
 
   const setOnline = async (online: boolean) => {
     if (!auth.currentUser || auth.currentUser.uid !== userId) return;
-    if (online && typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (online) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        try {
+          await updateDoc(userDocRef, { isOnline: false, lastSeen: serverTimestamp() });
+        } catch {}
+        return;
+      }
+      const reallyOnline = await checkRealInternetConnection(2500, true).catch(() => false);
+      if (!reallyOnline) {
+        try {
+          await updateDoc(userDocRef, { isOnline: false, lastSeen: serverTimestamp() });
+        } catch {}
+        return;
+      }
+    }
     try {
       await updateDoc(userDocRef, {
         isOnline: online,
@@ -28,44 +43,54 @@ export function initUserPresence(userId: string) {
     }
   };
 
-  // Immediate mark online if online and visible
+  // Immediate mark online only if visible AND genuinely online
   if (document.visibilityState === 'visible' && navigator.onLine !== false) {
-    setOnline(true);
+    void setOnline(true);
   }
 
   // Heartbeat every 25s while window is visible & connected
   if (presenceInterval) clearInterval(presenceInterval);
   presenceInterval = setInterval(() => {
     if (document.visibilityState === 'visible' && navigator.onLine !== false) {
-      setOnline(true);
+      void setOnline(true);
     }
   }, 25000);
 
   const handleVisibilityChange = () => {
     if (document.visibilityState === 'visible' && navigator.onLine !== false) {
-      setOnline(true);
+      void setOnline(true);
     } else {
-      setOnline(false);
+      void setOnline(false);
     }
   };
 
   const handleOnline = () => {
     if (document.visibilityState === 'visible') {
-      setOnline(true);
+      void setOnline(true);
     }
   };
 
   const handleOffline = () => {
-    setOnline(false);
+    void setOnline(false);
+  };
+
+  const handleNetworkStatusEvent = (ev: Event) => {
+    const detail = (ev as CustomEvent<{ online?: boolean }>).detail;
+    if (detail?.online === false) {
+      void setOnline(false);
+    } else if (detail?.online === true && document.visibilityState === 'visible') {
+      void setOnline(true);
+    }
   };
 
   const handleUnload = () => {
-    setOnline(false);
+    void setOnline(false);
   };
 
   window.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', handleOffline);
+  window.addEventListener('audis-network-status', handleNetworkStatusEvent as EventListener);
   window.addEventListener('pagehide', handleUnload);
   window.addEventListener('beforeunload', handleUnload);
 
@@ -74,9 +99,10 @@ export function initUserPresence(userId: string) {
     window.removeEventListener('visibilitychange', handleVisibilityChange);
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
+    window.removeEventListener('audis-network-status', handleNetworkStatusEvent as EventListener);
     window.removeEventListener('pagehide', handleUnload);
     window.removeEventListener('beforeunload', handleUnload);
-    setOnline(false);
+    void setOnline(false);
   };
 }
 

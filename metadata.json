@@ -1,6 +1,6 @@
 {
-  "name": "AUDIS - Marketplace Étudiante et Professionnelle",
-  "description": "AUDIS est la marketplace de référence pour étudiants, campus et commerçants professionnels à Goma, en RDC et à l'international. Vente de services, devoirs, rédaction, matériel, boutiques et produits.",
+  "name": "AUDIS - Marketplace Professionnelle",
+  "description": "AUDIS est la marketplace de référence pour étudiants, campus et commerçants professionnels, en RDC et à l'international. Vente de services, devoirs, rédaction, matériel, boutiques et produits.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -82,6 +82,9 @@ export function saveChatsCache(uid: string, chats: ChatItem[]): void {
             uid: (c.otherUser as any).uid || c.otherUser.id,
             displayName: c.otherUser.displayName,
             photoURL: c.otherUser.photoURL,
+            photoKey: (c.otherUser as any).photoKey,
+            profileImageKey: (c.otherUser as any).profileImageKey,
+            photoBase64: c.otherUser.photoBase64,
             isPro: c.otherUser.isPro,
             isOnline: c.otherUser.isOnline,
             lastSeen: serializeTimestampValue(c.otherUser.lastSeen),
@@ -161,6 +164,8 @@ export function saveUsersCache(users: Record<string, Partial<UserProfile>>): voi
         uid,
         displayName: u.displayName || 'Membre AUDIS',
         photoURL: u.photoURL || u.photoBase64 || '',
+        photoKey: (u as any).photoKey || '',
+        profileImageKey: (u as any).profileImageKey || '',
         isPro: Boolean(u.isPro),
         isOnline: Boolean(u.isOnline),
         lastSeen: serializeTimestampValue(u.lastSeen),
@@ -411,4 +416,43 @@ export async function clearLocalChatWallpaper(): Promise<void> {
     localStorage.removeItem(WALLPAPER_DATA_URL_FALLBACK_KEY);
   } catch {}
 }
+
+// ---------------- Offline Avatar & Media Cache Storage Helper ----------------
+const OFFLINE_MEDIA_CACHE_NAME = 'audis-offline-media-v1';
+const cachedMediaObjectUrls = new Map<string, string>();
+
+export async function cacheRemoteMediaForOffline(url?: string): Promise<void> {
+  if (!url || !url.startsWith('http') || typeof caches === 'undefined') return;
+  try {
+    const cache = await caches.open(OFFLINE_MEDIA_CACHE_NAME);
+    const existing = await cache.match(url);
+    if (!existing) {
+      const resp = await fetch(url, { mode: 'cors' }).catch(() => null);
+      if (resp && resp.ok) {
+        await cache.put(url, resp.clone());
+      }
+    }
+  } catch {}
+}
+
+export async function getOfflineCachedMediaUrl(url?: string): Promise<string | null> {
+  if (!url || !url.startsWith('http')) return url || null;
+  if (cachedMediaObjectUrls.has(url)) {
+    return cachedMediaObjectUrls.get(url) || url;
+  }
+  if (typeof caches === 'undefined') return null;
+  try {
+    const cache = await caches.open(OFFLINE_MEDIA_CACHE_NAME);
+    const match = await cache.match(url);
+    if (!match) return null;
+    const blob = await match.blob();
+    if (!blob || blob.size === 0) return null;
+    const objUrl = URL.createObjectURL(blob);
+    cachedMediaObjectUrls.set(url, objUrl);
+    return objUrl;
+  } catch {
+    return null;
+  }
+}
+
 

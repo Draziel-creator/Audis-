@@ -835,5 +835,27 @@ service cloud.firestore {
         request.resource.data.viewerId == request.auth.uid;
       allow delete: if isAdmin();
     }
+
+    // Server-side transactional email queue (PIN reset sent exclusively to user email, never readable by client)
+    match /mail/{mailId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(mailId) &&
+        request.resource.data.keys().hasAll(['uid', 'to', 'message']) &&
+        request.resource.data.keys().hasOnly(['uid', 'to', 'message', 'type', 'createdAt']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.to is string &&
+        request.resource.data.to.size() >= 3 &&
+        request.resource.data.to.size() <= 320 &&
+        request.resource.data.message is map &&
+        request.resource.data.message.keys().hasAll(['subject', 'text']) &&
+        request.resource.data.message.subject is string &&
+        request.resource.data.message.subject.size() >= 1 &&
+        request.resource.data.message.subject.size() <= 200 &&
+        request.resource.data.message.text is string &&
+        request.resource.data.message.text.size() >= 1 &&
+        request.resource.data.message.text.size() <= 4000 &&
+        (!('type' in request.resource.data) || (request.resource.data.type is string && request.resource.data.type.size() <= 64));
+    }
   }
 }

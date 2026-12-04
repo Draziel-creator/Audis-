@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Pure white background for Android splash screen -->
-    <item android:drawable="@android:color/white" />
-    <!-- Centered official AUDIS logo in black lines from master image -->
+    <item android:drawable="@android:color/black" />
     <item
-        android:drawable="@drawable/splash_logo_black"
+        android:drawable="@drawable/splash_logo_white"
         android:gravity="center"
         android:width="140dp"
         android:height="140dp" />

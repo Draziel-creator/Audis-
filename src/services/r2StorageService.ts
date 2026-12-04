@@ -388,10 +388,23 @@ export async function uploadMediaToWorker(params: {
   let originalName = fileName || '';
   let uploadBlob: Blob;
 
+  const isNativeApk =
+    typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.());
+
   if (file instanceof File) {
     contentType = file.type || contentType;
     originalName = originalName || file.name || 'media';
-    uploadBlob = file;
+    if (isNativeApk && file.size > 0 && file.size <= 75 * 1024 * 1024) {
+      try {
+        // Detach Android WebView content:// File handle into memory Blob to prevent ERR_UPLOAD_FILE_CHANGED
+        const buf = await file.arrayBuffer();
+        uploadBlob = new Blob([buf], { type: contentType });
+      } catch {
+        uploadBlob = file;
+      }
+    } else {
+      uploadBlob = file;
+    }
   } else if (file instanceof Blob) {
     contentType = file.type || contentType;
     uploadBlob = file;
@@ -467,10 +480,27 @@ export async function uploadMediaToWorker(params: {
   }
 
   const endpoint = `${MEDIA_WORKER_URL}/api/media/upload`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    body: formData
-  });
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const uploadTimeout = setTimeout(() => {
+    try { controller?.abort(); } catch {}
+  }, 180000);
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      body: formData,
+      signal: controller?.signal
+    });
+  } catch (netErr: any) {
+    clearTimeout(uploadTimeout);
+    if (netErr?.name === 'AbortError') {
+      throw new Error('Envoi trop long (délai dépassé). Vérifiez votre connexion internet et réessayez.');
+    }
+    throw new Error('Connexion impossible au serveur média. Vérifiez votre réseau et réessayez.');
+  } finally {
+    clearTimeout(uploadTimeout);
+  }
 
   const rawText = await response.text().catch(() => '');
   let parsed: any = null;

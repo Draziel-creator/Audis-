@@ -657,6 +657,19 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["serviceId", "ownerId", "viewerId"]
+    },
+    "MailRequest": {
+      "title": "MailRequest",
+      "description": "Server-side transactional email queue for PIN reset",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "to": { "type": "string" },
+        "type": { "type": "string" },
+        "message": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "to", "message"]
     }
   },
   "firestore": {
@@ -799,6 +812,10 @@
     "/service_views/{viewId}": {
       "schema": "ServiceView",
       "description": "Product and service view events for Finance & Stats analytics"
+    },
+    "/mail/{mailId}": {
+      "schema": "MailRequest",
+      "description": "Write-only email dispatch queue for PIN recovery"
     }
   }
 }

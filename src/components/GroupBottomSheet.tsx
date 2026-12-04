@@ -42,6 +42,7 @@ import {
 } from '../firebase/firebase';
 import { formatPresenceStatus } from '../services/presenceService';
 import { uploadMediaToWorker, resolveOwnerIdentity, resolveUserLocation } from '../services/r2StorageService';
+import { buildCanonicalJoinGroupUrl } from '../utils/publicUrl';
 
 interface GroupBottomSheetProps {
   chat: ChatItem;
@@ -324,8 +325,7 @@ export const GroupBottomSheet: React.FC<GroupBottomSheetProps> = ({
 
   const getInviteUrl = () => {
     const token = liveChat.inviteToken || 'INVITE';
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://audis.app';
-    return `${origin}/#/join-group/${liveChat.id}?token=${token}`;
+    return buildCanonicalJoinGroupUrl(liveChat.id, token);
   };
 
   const handleCopyInviteLink = async () => {
@@ -334,7 +334,7 @@ export const GroupBottomSheet: React.FC<GroupBottomSheetProps> = ({
       if (!isAdmin) return;
       token = await handleGenerateInviteLink(false);
     }
-    const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/#/join-group/${liveChat.id}?token=${token || liveChat.inviteToken}`;
+    const url = buildCanonicalJoinGroupUrl(liveChat.id, token || liveChat.inviteToken);
     try {
       await navigator.clipboard.writeText(url);
       showToast('Lien d’invitation copié');

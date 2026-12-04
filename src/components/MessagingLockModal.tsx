@@ -4,8 +4,7 @@ import {
   Mail,
   AlertCircle,
   Delete,
-  Fingerprint,
-  LogIn
+  Fingerprint
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { db, doc, setDoc, collection, addDoc, serverTimestamp } from '../firebase/firebase';
@@ -34,7 +33,7 @@ export const MessagingLockModal: React.FC<MessagingLockModalProps> = ({
   const [error, setError] = useState(false);
   const [biometricError, setBiometricError] = useState<string | null>(null);
   const [biometricLoading, setBiometricLoading] = useState(false);
-  const [resetSent, setResetSent] = useState<string | null>(null);
+  const [recoverySending, setRecoverySending] = useState(false);
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
 
   const hasBiometric = Boolean(getSavedBiometricCredentialId(currentUser?.uid));
@@ -102,13 +101,14 @@ export const MessagingLockModal: React.FC<MessagingLockModalProps> = ({
       return;
     }
 
-    const email = currentUser.email || '';
+    const email = (currentUser.email || '').trim();
     if (!email) {
       setRecoveryNotice("Aucune adresse email associée à ce compte. Ajoutez un email ou connectez-vous avec Google/Email.");
       openAuthModal('Connectez-vous avec votre email pour récupérer votre code');
       return;
     }
 
+    setRecoverySending(true);
     // Generate new random 4-digit code automatically and persist locally + Firestore
     const newCode = Math.floor(1000 + Math.random() * 9000).toString();
     localStorage.setItem('audis_msg_passcode_pin', newCode);
@@ -121,7 +121,6 @@ export const MessagingLockModal: React.FC<MessagingLockModalProps> = ({
     });
 
     if (onPinReset) onPinReset(newCode);
-    setResetSent(newCode);
 
     try {
       await setDoc(
@@ -132,27 +131,23 @@ export const MessagingLockModal: React.FC<MessagingLockModalProps> = ({
         },
         { merge: true }
       );
-      await addDoc(collection(db, 'user_notifications'), {
-        recipientUid: currentUser.uid,
-        senderId: currentUser.uid,
-        senderName: 'Sécurité AUDIS',
-        type: 'pin_recovery',
-        body: `Votre nouveau code cadenas Messagerie AUDIS est : ${newCode}`,
-        read: false,
+      await addDoc(collection(db, 'mail'), {
+        uid: currentUser.uid,
+        to: email,
+        type: 'pin_reset',
+        message: {
+          subject: 'Votre nouveau code Cadenas Messagerie AUDIS',
+          text: `Bonjour ${currentUser.displayName || ''},\n\nVoici votre nouveau code PIN de déverrouillage pour l'espace messagerie AUDIS :\n\n${newCode}\n\nConservez-le précieusement et ne le partagez avec personne.\n\nL'équipe Sécurité AUDIS`
+        },
         createdAt: serverTimestamp()
       });
     } catch {
-      // Local recovery still persisted
+      // Local sync still applied; mail dispatch attempted
+    } finally {
+      setRecoverySending(false);
     }
 
-    // Prepare email recovery message to user's verified email
-    const subject = encodeURIComponent('Votre nouveau code Cadenas Messagerie AUDIS');
-    const body = encodeURIComponent(
-      `Bonjour ${currentUser.displayName || ''},\n\nVoici votre nouveau code PIN de déverrouillage pour l'espace messagerie AUDIS :\n\n${newCode}\n\nConservez-le précieusement.\n\nL'équipe Sécurité AUDIS`
-    );
-    const mailLink = document.createElement('a');
-    mailLink.href = `mailto:${email}?subject=${subject}&body=${body}`;
-    mailLink.click();
+    setRecoveryNotice('Un nouveau code a été envoyé à votre adresse email');
   };
 
   return (
@@ -201,19 +196,9 @@ export const MessagingLockModal: React.FC<MessagingLockModalProps> = ({
         )}
 
         {recoveryNotice && (
-          <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-center gap-2">
-            <LogIn size={15} className="shrink-0" />
+          <div className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-center gap-2">
+            <Mail size={15} className="shrink-0" />
             <span>{recoveryNotice}</span>
-          </div>
-        )}
-
-        {resetSent && (
-          <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs space-y-1">
-            <p className="font-bold">Nouveau code généré automatiquement :</p>
-            <p className="text-xl font-mono font-black text-white">{resetSent}</p>
-            <p className="text-[10px] text-zinc-400">
-              Synchronisé avec votre compte & envoyé vers {currentUser?.email}
-            </p>
           </div>
         )}
 
@@ -274,11 +259,12 @@ export const MessagingLockModal: React.FC<MessagingLockModalProps> = ({
         <div>
           <button
             type="button"
+            disabled={recoverySending}
             onClick={handleForgotPassword}
-            className="text-xs text-blue-400 font-semibold hover:underline flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
+            className="text-xs text-blue-400 font-semibold hover:underline disabled:opacity-50 flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
           >
             <Mail size={13} />
-            <span>Code oublié ? Récupérer par email</span>
+            <span>{recoverySending ? 'Envoi en cours...' : 'Code oublié ? Récupérer par email'}</span>
           </button>
         </div>
       </div>

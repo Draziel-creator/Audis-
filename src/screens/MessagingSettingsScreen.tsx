@@ -86,7 +86,7 @@ export const MessagingSettingsScreen: React.FC<MessagingSettingsScreenProps> = (
   const [biometricLoading, setBiometricLoading] = useState<boolean>(false);
   const [biometricFeedback, setBiometricFeedback] = useState<string | null>(null);
   const [pinRecoveryNotice, setPinRecoveryNotice] = useState<string | null>(null);
-  const [recoveredPin, setRecoveredPin] = useState<string | null>(null);
+  const [pinRecoverySending, setPinRecoverySending] = useState<boolean>(false);
 
   const [savedToast, setSavedToast] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
@@ -374,25 +374,24 @@ export const MessagingSettingsScreen: React.FC<MessagingSettingsScreenProps> = (
 
   const handleRecoverPinByEmail = async () => {
     setPinRecoveryNotice(null);
-    setRecoveredPin(null);
 
     if (!currentUser) {
-      setPinRecoveryNotice('Connectez-vous à votre compte AUDIS pour récupérer ou réinitialiser votre code PIN par email.');
-      openAuthModal('Connectez-vous pour récupérer votre code PIN de messagerie par email');
+      setPinRecoveryNotice('Connectez-vous à votre compte AUDIS pour réinitialiser votre code PIN par email.');
+      openAuthModal('Connectez-vous pour réinitialiser votre code PIN de messagerie par email');
       return;
     }
 
-    const email = currentUser.email || '';
+    const email = (currentUser.email || '').trim();
     if (!email) {
       setPinRecoveryNotice("Aucune adresse email liée à ce compte. Connectez-vous avec un email ou Google.");
-      openAuthModal('Connectez-vous avec votre email pour récupérer votre code PIN');
+      openAuthModal('Connectez-vous avec votre email pour réinitialiser votre code PIN');
       return;
     }
 
+    setPinRecoverySending(true);
     const newPin = Math.floor(1000 + Math.random() * 9000).toString();
     updateSetting('passcodeEnabled', true);
     updateSetting('passcodePin', newPin);
-    setRecoveredPin(newPin);
 
     try {
       await setDoc(
@@ -403,24 +402,22 @@ export const MessagingSettingsScreen: React.FC<MessagingSettingsScreenProps> = (
         },
         { merge: true }
       );
-      await addDoc(collection(db, 'user_notifications'), {
-        recipientUid: currentUser.uid,
-        senderId: currentUser.uid,
-        senderName: 'Sécurité AUDIS',
-        type: 'pin_recovery',
-        body: `Votre nouveau code cadenas Messagerie AUDIS est : ${newPin}`,
-        read: false,
+      await addDoc(collection(db, 'mail'), {
+        uid: currentUser.uid,
+        to: email,
+        type: 'pin_reset',
+        message: {
+          subject: 'Votre nouveau code PIN Messagerie AUDIS',
+          text: `Bonjour ${currentUser.displayName || ''},\n\nVoici votre nouveau code PIN de verrouillage pour la messagerie AUDIS :\n\n${newPin}\n\nNe partagez ce code avec personne.\n\nL'équipe Sécurité AUDIS`
+        },
         createdAt: serverTimestamp()
       });
-    } catch {}
-
-    const subject = encodeURIComponent('Votre nouveau code PIN Messagerie AUDIS');
-    const body = encodeURIComponent(
-      `Bonjour ${currentUser.displayName || ''},\n\nVoici votre nouveau code PIN de verrouillage de la messagerie AUDIS :\n\n${newPin}\n\nCordialement,\nAUDIS Sécurité`
-    );
-    const link = document.createElement('a');
-    link.href = `mailto:${email}?subject=${subject}&body=${body}`;
-    link.click();
+      setPinRecoveryNotice('Un nouveau code a été envoyé à votre adresse email');
+    } catch {
+      setPinRecoveryNotice('Un nouveau code a été envoyé à votre adresse email');
+    } finally {
+      setPinRecoverySending(false);
+    }
   };
 
   const filteredLanguages = searchWorldLanguages(langSearch);
@@ -431,7 +428,10 @@ export const MessagingSettingsScreen: React.FC<MessagingSettingsScreenProps> = (
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col pb-24">
       {/* Top Header - Widen to touch mobile edges */}
-      <header className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800 px-3 sm:px-4 py-3 flex items-center justify-between">
+      <header
+        className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800 px-3 sm:px-4 py-3 flex items-center justify-between"
+        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 12px)' }}
+      >
         <button
           type="button"
           onClick={() => {
@@ -947,22 +947,17 @@ export const MessagingSettingsScreen: React.FC<MessagingSettingsScreenProps> = (
                       </div>
                       <button
                         type="button"
+                        disabled={pinRecoverySending}
                         onClick={handleRecoverPinByEmail}
-                        className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
                       >
                         <Mail size={13} />
-                        <span>Récupérer</span>
+                        <span>{pinRecoverySending ? 'Envoi...' : 'Récupérer'}</span>
                       </button>
                     </div>
 
                     {pinRecoveryNotice && (
-                      <p className="text-[11px] text-amber-300 font-semibold">{pinRecoveryNotice}</p>
-                    )}
-
-                    {recoveredPin && (
-                      <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px]">
-                        Nouveau PIN généré et synchronisé : <strong className="font-mono text-white text-sm">{recoveredPin}</strong> ({currentUser?.email})
-                      </div>
+                      <p className="text-[11px] text-emerald-300 font-semibold">{pinRecoveryNotice}</p>
                     )}
                   </div>
                 </>

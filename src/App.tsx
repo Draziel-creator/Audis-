@@ -40,7 +40,9 @@ import {
   sendChatMessageNotification, 
   sendFollowedSellerNotification,
   getNotificationSettings,
-  showRichNotification
+  showRichNotification,
+  triggerDailyDiscoveryRichNotifications,
+  hasNotificationPermission
 } from './services/notificationService';
 import {
   getMessagingSettings,
@@ -55,16 +57,19 @@ import { checkAndAutoReleaseOrders } from './services/escrowService';
 import { checkRecoverableHostLive, cleanupStuckLegacyLives } from './services/liveService';
 import { NavTab, ServiceItem, LiveStreamItem, LinkedProductInfo, VideoItem } from './types';
 import { setStoredReferralCode } from './utils/referral';
+import { parseAudisDeepLinkUrl } from './utils/publicUrl';
 import { trackFilleulAmbassadorActivity } from './services/ambassadorService';
 import { 
   db, 
   collection, 
   doc,
   getDoc,
+  getDocs,
   addDoc,
   updateDoc,
   query, 
   where, 
+  limit,
   onSnapshot,
   serverTimestamp,
   increment
@@ -510,13 +515,15 @@ const MainApp: React.FC = () => {
     };
   }, [currentUser?.uid]);
 
-  // Parse URL on mount & popstate for referral code (/r/:code), product deep links (/produit/:id), video deep links (/video/:id), or checkout (/commande/:id)
+  // Parse URL on mount, popstate, & native Android App Links for /r/:code, /ambassadeur/:code, /produit/:id, /video/:id, /commande/:id, /join-group/:id
   useEffect(() => {
-    const parseDeepLinkUrl = () => {
+    const applyDeepLink = (overrideUrl?: string) => {
       try {
-        const path = window.location.pathname;
-        const hash = window.location.hash;
-        const searchParams = new URLSearchParams(window.location.search);
+        const effectiveHref = overrideUrl || window.location.href;
+        const parsedObj = new URL(effectiveHref, window.location.origin);
+        const path = parsedObj.pathname;
+        const hash = parsedObj.hash || (overrideUrl ? '' : window.location.hash);
+        const searchParams = parsedObj.searchParams;
         const refParam = searchParams.get('ref') || searchParams.get('invite');
         const progParam = searchParams.get('p') || searchParams.get('prog');
         const programmeOrigine: 'client' | 'vendeur' | undefined =
@@ -525,33 +532,45 @@ const MainApp: React.FC = () => {
         let codeFound: string | null = null;
         let shouldShowLanding = false;
 
-        if (path.startsWith('/invite/')) {
-          codeFound = decodeURIComponent(path.slice(8).replace(/\/$/, ''));
+        const canonicalMatch = parseAudisDeepLinkUrl(effectiveHref);
+        if (canonicalMatch?.type === 'referral') {
+          codeFound = canonicalMatch.code;
           shouldShowLanding = true;
-        } else if (hash.startsWith('#/invite/')) {
-          codeFound = decodeURIComponent(hash.slice(9).replace(/\/$/, ''));
-          shouldShowLanding = true;
-        } else if (path.startsWith('/r/')) {
-          codeFound = decodeURIComponent(path.slice(3).replace(/\/$/, ''));
-          shouldShowLanding = true;
-        } else if (hash.startsWith('#/r/')) {
-          codeFound = decodeURIComponent(hash.slice(4).replace(/\/$/, ''));
-          shouldShowLanding = true;
-        } else if (refParam) {
-          codeFound = refParam;
+        } else if (canonicalMatch?.type === 'product') {
+          setSelectedSellerId(null);
+          setCheckoutServiceId(null);
+          setSelectedServiceId(canonicalMatch.id);
+          setActiveTab('home');
+        } else if (canonicalMatch?.type === 'video') {
+          setSelectedFavoriteVideo(null);
+          setDeepLinkVideoId(canonicalMatch.id);
+          setActiveTab('videos');
+        } else if (canonicalMatch?.type === 'order') {
+          setCheckoutServiceId(canonicalMatch.id);
+        } else if (canonicalMatch?.type === 'join_group') {
+          setPendingJoinGroup({ chatId: canonicalMatch.chatId, token: canonicalMatch.token || '' });
+          setActiveTab('messages');
+          try { window.history.replaceState(null, '', '/'); } catch {}
         }
 
-        // Check for /produit/:id, #/produit/:id, ?produit=, ?service=
-        const productParam = searchParams.get('produit') || searchParams.get('service');
-        if (path.startsWith('/produit/')) {
-          const prodId = decodeURIComponent(path.slice(9).replace(/\/$/, '').split('?')[0]);
-          if (prodId) {
-            setSelectedSellerId(null);
-            setCheckoutServiceId(null);
-            setSelectedServiceId(prodId);
-            setActiveTab('home');
+        if (!codeFound) {
+          if (hash.startsWith('#/invite/')) {
+            codeFound = decodeURIComponent(hash.slice(9).replace(/\/$/, ''));
+            shouldShowLanding = true;
+          } else if (hash.startsWith('#/r/')) {
+            codeFound = decodeURIComponent(hash.slice(4).replace(/\/$/, ''));
+            shouldShowLanding = true;
+          } else if (hash.startsWith('#/ambassadeur/')) {
+            codeFound = decodeURIComponent(hash.slice(14).replace(/\/$/, ''));
+            shouldShowLanding = true;
+          } else if (refParam) {
+            codeFound = refParam;
           }
-        } else if (hash.startsWith('#/produit/')) {
+        }
+
+        // Fallback query / hash product & video & order checks
+        const productParam = searchParams.get('produit') || searchParams.get('service');
+        if (hash.startsWith('#/produit/')) {
           const prodId = decodeURIComponent(hash.slice(10).replace(/\/$/, '').split('?')[0]);
           if (prodId) {
             setSelectedSellerId(null);
@@ -566,16 +585,8 @@ const MainApp: React.FC = () => {
           setActiveTab('home');
         }
 
-        // Check for /video/:id, #/video/:id, ?video=
         const videoParam = searchParams.get('video');
-        if (path.startsWith('/video/')) {
-          const vidId = decodeURIComponent(path.slice(7).replace(/\/$/, '').split('?')[0]);
-          if (vidId) {
-            setSelectedFavoriteVideo(null);
-            setDeepLinkVideoId(vidId);
-            setActiveTab('videos');
-          }
-        } else if (hash.startsWith('#/video/')) {
+        if (hash.startsWith('#/video/')) {
           const vidId = decodeURIComponent(hash.slice(8).replace(/\/$/, '').split('?')[0]);
           if (vidId) {
             setSelectedFavoriteVideo(null);
@@ -588,11 +599,7 @@ const MainApp: React.FC = () => {
           setActiveTab('videos');
         }
 
-        // Check for /commande/:id
-        if (path.startsWith('/commande/')) {
-          const orderTargetId = decodeURIComponent(path.slice(10).replace(/\/$/, ''));
-          if (orderTargetId) setCheckoutServiceId(orderTargetId);
-        } else if (hash.startsWith('#/commande/')) {
+        if (hash.startsWith('#/commande/')) {
           const orderTargetId = decodeURIComponent(hash.slice(11).replace(/\/$/, ''));
           if (orderTargetId) setCheckoutServiceId(orderTargetId);
         }
@@ -604,16 +611,7 @@ const MainApp: React.FC = () => {
           setProScreen('admin-joka');
         }
 
-        // Check for /join-group/:chatId?token=...
-        if (path.startsWith('/join-group/')) {
-          const joinChatId = decodeURIComponent(path.slice(12).replace(/\/$/, '').split('?')[0]);
-          const tok = searchParams.get('token') || '';
-          if (joinChatId) {
-            setPendingJoinGroup({ chatId: joinChatId, token: tok });
-            setActiveTab('messages');
-            try { window.history.replaceState(null, '', '/'); } catch {}
-          }
-        } else if (hash.startsWith('#/join-group/')) {
+        if (hash.startsWith('#/join-group/')) {
           const rawPart = hash.slice(13);
           const [rawId, rawQs] = rawPart.split('?');
           const joinChatId = decodeURIComponent((rawId || '').replace(/\/$/, ''));
@@ -655,9 +653,30 @@ const MainApp: React.FC = () => {
       }
     };
 
-    parseDeepLinkUrl();
-    window.addEventListener('popstate', parseDeepLinkUrl);
-    return () => window.removeEventListener('popstate', parseDeepLinkUrl);
+    const handlePopState = () => applyDeepLink();
+    const handleNativeDeepLink = (ev: Event) => {
+      const detailUrl = (ev as CustomEvent<{ url?: string }>)?.detail?.url;
+      if (detailUrl) applyDeepLink(detailUrl);
+    };
+
+    applyDeepLink();
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('audis-deep-link', handleNativeDeepLink);
+
+    const nativeDeepLinkPlugin = (window as any)?.Capacitor?.Plugins?.AudisDeepLink;
+    if (nativeDeepLinkPlugin?.getInitialUrl) {
+      nativeDeepLinkPlugin
+        .getInitialUrl()
+        .then((res: { url?: string } | null) => {
+          if (res?.url) applyDeepLink(res.url);
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('audis-deep-link', handleNativeDeepLink);
+    };
   }, []);
 
   // Send quick inline reply received from Notification action or SW deep link
@@ -770,11 +789,57 @@ const MainApp: React.FC = () => {
     return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
   }, [currentUser?.uid, dispatchInlineNotificationReply]);
 
-  // Initialize offline 7h/12h/19h notification scheduler
+  // Initialize offline 7h/12h/19h notification scheduler & daily rich discovery notifications
   useEffect(() => {
     const cleanup = initNotificationScheduler();
     return cleanup;
   }, []);
+
+  useEffect(() => {
+    if (!isOnline || !hasNotificationPermission()) return;
+    const timer = setTimeout(async () => {
+      try {
+        let boostedProduct: { id: string; title: string; imageUrl?: string; priceLabel?: string } | undefined;
+        let suggestedPerson: { uid: string; displayName: string; photoUrl?: string; subtitle?: string } | undefined;
+
+        const boostedSnap = await getDocs(
+          query(collection(db, 'services'), where('isBoosted', '==', true), limit(5))
+        );
+        boostedSnap.forEach((docSnap) => {
+          if (boostedProduct) return;
+          const d = docSnap.data() as any;
+          const img = d.imageUrl || (Array.isArray(d.images) ? d.images[0] : '') || '';
+          if (d.title) {
+            boostedProduct = {
+              id: docSnap.id,
+              title: String(d.title),
+              imageUrl: img || undefined,
+              priceLabel: typeof d.price === 'number' ? `${d.price} ${d.currency || 'USD'}` : undefined
+            };
+          }
+        });
+
+        const peopleSnap = await getDocs(query(collection(db, 'users'), limit(10)));
+        peopleSnap.forEach((docSnap) => {
+          if (suggestedPerson || docSnap.id === currentUser?.uid) return;
+          const u = docSnap.data() as any;
+          if (u.displayName || u.businessName) {
+            suggestedPerson = {
+              uid: docSnap.id,
+              displayName: String(u.businessName || u.displayName),
+              photoUrl: u.photoURL || u.photoBase64 || undefined,
+              subtitle: u.university || u.businessCategory || undefined
+            };
+          }
+        });
+
+        if (boostedProduct || suggestedPerson) {
+          triggerDailyDiscoveryRichNotifications({ boostedProduct, suggestedPerson });
+        }
+      } catch {}
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [isOnline, currentUser?.uid]);
 
   // Hourly Cron Job: Auto-releases Escrow funds for orders whose 3-day (72h) timer expired without dispute
   useEffect(() => {

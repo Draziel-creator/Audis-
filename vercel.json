@@ -1,6 +1,19 @@
 {
+  "headers": [
+    {
+      "source": "/.well-known/assetlinks.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/r/:code", "destination": "/index.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/ambassadeur/:code", "destination": "/index.html" },
+    { "source": "/produit/:id", "destination": "/index.html" },
+    { "source": "/video/:id", "destination": "/index.html" },
+    { "source": "/commande/:id", "destination": "/index.html" },
+    { "source": "/join-group/:chatId", "destination": "/index.html" },
+    { "source": "/((?!\\.well-known/).*)", "destination": "/index.html" }
   ]
 }

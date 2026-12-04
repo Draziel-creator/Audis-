@@ -72,7 +72,24 @@ export function saveNotificationSettings(settings: NotificationSettings) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
 
+function getNativePlugins(): any {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as any).Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+  return cap?.Plugins || null;
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
+  const nativePlugins = getNativePlugins();
+  if (nativePlugins?.AudisPermissions?.requestNotifications) {
+    try {
+      const res = await nativePlugins.AudisPermissions.requestNotifications();
+      localStorage.setItem('audis_notif_permission_prompted', 'true');
+      return res?.notifications === 'granted';
+    } catch {
+      return false;
+    }
+  }
   if (!('Notification' in window)) return false;
   try {
     const perm = await Notification.requestPermission();
@@ -84,6 +101,9 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 export function hasNotificationPermission(): boolean {
+  if (getNativePlugins()?.AudisNotifications?.showRichNotification) {
+    return true;
+  }
   if (!('Notification' in window)) return false;
   return Notification.permission === 'granted';
 }
@@ -106,6 +126,34 @@ export async function showRichNotification(
 ) {
   if (!hasNotificationPermission()) return;
   if (!bypassSilenceCheck && isMessagingInSilenceMode()) return;
+
+  const nativePlugins = getNativePlugins();
+  if (nativePlugins?.AudisNotifications?.showRichNotification) {
+    try {
+      const targetUrl =
+        options?.url ||
+        (options?.productId
+          ? `/produit/${encodeURIComponent(options.productId)}`
+          : options?.videoId
+            ? `/video/${encodeURIComponent(options.videoId)}`
+            : options?.sellerId
+              ? `/?sellerId=${encodeURIComponent(options.sellerId)}`
+              : options?.chatId
+                ? `/?chatId=${encodeURIComponent(options.chatId)}`
+                : '/');
+      await nativePlugins.AudisNotifications.showRichNotification({
+        id: Math.floor(Date.now() % 10000000),
+        title: title || 'AUDIS',
+        body: options?.body || '',
+        imageUrl: options?.image || options?.icon || '',
+        url: targetUrl,
+        tag: options?.tag || 'audis_alert'
+      });
+      return;
+    } catch (e) {
+      console.warn('Native notification fallback note:', e);
+    }
+  }
 
   const msgSettings = getMessagingSettings();
   const vibratePattern =
@@ -444,4 +492,49 @@ export function initNotificationScheduler() {
     checkAndTriggerScheduledNotifications();
   }, 60 * 1000); // Check every minute
   return () => clearInterval(interval);
+}
+
+const DAILY_BOOST_NOTIF_KEY = 'audis_daily_boost_notif_date';
+const DAILY_PEOPLE_NOTIF_KEY = 'audis_daily_people_notif_date';
+
+/**
+ * Triggers rich daily discovery notifications (max 1x/day each) for a boosted product
+ * and a suggested person to follow, with real image attachment. Respects silence mode.
+ */
+export function triggerDailyDiscoveryRichNotifications(params: {
+  boostedProduct?: { id: string; title: string; imageUrl?: string; priceLabel?: string };
+  suggestedPerson?: { uid: string; displayName: string; photoUrl?: string; subtitle?: string };
+}): void {
+  const settings = getNotificationSettings();
+  if (!settings.system && !settings.follows) return;
+  if (!hasNotificationPermission()) return;
+  if (isMessagingInSilenceMode()) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (params.boostedProduct && localStorage.getItem(DAILY_BOOST_NOTIF_KEY) !== today) {
+    localStorage.setItem(DAILY_BOOST_NOTIF_KEY, today);
+    const p = params.boostedProduct;
+    void showRichNotification(`Offre boostée : ${p.title}`, {
+      body: p.priceLabel ? `Disponible maintenant à ${p.priceLabel} sur AUDIS` : 'Découvrez cette offre recommandée sur AUDIS',
+      image: p.imageUrl || undefined,
+      icon: p.imageUrl || '/favicon.png',
+      tag: `audis_boost_daily_${today}`,
+      productId: p.id,
+      url: `/produit/${encodeURIComponent(p.id)}`
+    });
+  }
+
+  if (params.suggestedPerson && localStorage.getItem(DAILY_PEOPLE_NOTIF_KEY) !== today) {
+    localStorage.setItem(DAILY_PEOPLE_NOTIF_KEY, today);
+    const u = params.suggestedPerson;
+    void showRichNotification(`Suggestion AUDIS : ${u.displayName}`, {
+      body: u.subtitle || 'Découvrez son profil, ses produits et ses vidéos sur AUDIS',
+      image: u.photoUrl || undefined,
+      icon: u.photoUrl || '/favicon.png',
+      tag: `audis_people_daily_${today}`,
+      sellerId: u.uid,
+      url: `/?sellerId=${encodeURIComponent(u.uid)}`
+    });
+  }
 }

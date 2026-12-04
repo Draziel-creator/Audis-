@@ -386,7 +386,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfile, o
   const countryMatches = searchWorldCountries(countryInput, 8);
 
   return (
-    <div className="flex-1 w-full max-w-md sm:max-w-xl md:max-w-5xl lg:max-w-6xl mx-auto pb-32 md:pb-12 px-4 pt-3 space-y-4">
+    <div
+      className="flex-1 w-full max-w-md sm:max-w-xl md:max-w-5xl lg:max-w-6xl mx-auto pb-32 md:pb-12 px-4 pt-3 space-y-4"
+      style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 14px)' }}
+    >
       {/* Title */}
       <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
         <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">

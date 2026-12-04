@@ -3,8 +3,10 @@ import {
   auth, 
   db, 
   googleProvider, 
+  GoogleAuthProvider,
   signInWithPopup, 
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
@@ -316,13 +318,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async () => {
     setAuthError(null);
+    const cap = typeof window !== 'undefined' ? (window as any).Capacitor : null;
+    const isNativeApk = Boolean(
+      cap?.isNativePlatform?.() || (cap?.getPlatform?.() && cap.getPlatform() !== 'web')
+    );
     const isPWA =
       typeof window !== 'undefined' &&
+      !isNativeApk &&
       (window.matchMedia('(display-mode: standalone)').matches ||
         (window.navigator as any).standalone === true ||
         document.referrer.includes('android-app://'));
 
     try {
+      if (isNativeApk && cap?.Plugins?.AudisGoogleAuth?.signIn) {
+        // Application Android (APK) -> connexion Google native dans l'app sans sortir du WebView
+        const nativeRes = await cap.Plugins.AudisGoogleAuth.signIn({});
+        if (!nativeRes?.idToken) {
+          throw new Error('Connexion Google impossible : jeton manquant.');
+        }
+        const credential = GoogleAuthProvider.credential(nativeRes.idToken);
+        const fbRes = await signInWithCredential(auth, credential);
+        await syncGoogleUserProfile(fbRes.user);
+        closeAuthModal();
+        return;
+      }
+
       if (isPWA) {
         // PWA installée -> utilise signInWithRedirect
         await signInWithRedirect(auth, googleProvider);
@@ -336,6 +356,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err: any) {
       const code = String(err?.code || '');
       const msg = String(err?.message || err);
+      if (code === '12501' || msg.includes('CANCELLED')) {
+        throw new Error('Connexion Google annulée.');
+      }
       if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
         setAuthError('Domaine non autorisé dans Firebase');
         throw new Error('Domaine non autorisé dans Firebase');

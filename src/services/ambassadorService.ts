@@ -421,10 +421,7 @@ export function buildDisplayInviteLink(
   programmeOrigine: 'client' | 'vendeur' = 'client'
 ): string {
   const code = (referralCode || 'AUDIS').trim().toUpperCase();
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://audis3.vercel.app';
+  const origin = 'https://audis-vert.vercel.app';
   const suffix = programmeOrigine === 'vendeur' ? '?p=vendeur' : '';
   return `${origin}/r/${encodeURIComponent(code)}${suffix}`;
 }
@@ -434,10 +431,7 @@ export function buildShareableInviteUrl(
   programmeOrigine: 'client' | 'vendeur' = 'client'
 ): string {
   const code = (referralCode || 'AUDIS').trim().toUpperCase();
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://audis3.vercel.app';
+  const origin = 'https://audis-vert.vercel.app';
   return programmeOrigine === 'vendeur'
     ? `${origin}/r/${encodeURIComponent(code)}?p=vendeur`
     : `${origin}/r/${encodeURIComponent(code)}`;

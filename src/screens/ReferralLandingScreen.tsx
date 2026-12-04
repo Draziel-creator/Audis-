@@ -221,8 +221,8 @@ export const ReferralLandingScreen: React.FC<ReferralLandingScreenProps> = ({
             </button>
 
             <a
-              href="/audis-app.apk"
-              download="AUDIS.apk"
+              href="https://audisapk.vercel.app/app-debug.apk"
+              download="app-debug.apk"
               className="w-full py-3 px-4 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white font-bold text-xs border border-zinc-700/80 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <Download size={15} />

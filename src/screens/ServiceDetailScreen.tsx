@@ -42,6 +42,7 @@ import {
   OFFLINE_ERROR_MESSAGE,
   isLikelyNetworkError
 } from '../utils/network';
+import { buildCanonicalProductUrl } from '../utils/publicUrl';
 
 const USE_BANK_SYSTEM = false;
 import { 
@@ -671,8 +672,8 @@ export const ServiceDetailScreen: React.FC<ServiceDetailScreenProps> = ({
   };
 
   const canonicalShareUrl = service
-    ? `${window.location.origin}/produit/${encodeURIComponent(service.id)}`
-    : window.location.href;
+    ? buildCanonicalProductUrl(service.id)
+    : 'https://audis-vert.vercel.app';
 
   const handleCopyLink = async () => {
     try {
@@ -742,7 +743,7 @@ export const ServiceDetailScreen: React.FC<ServiceDetailScreenProps> = ({
       {/* Top Navigation Bar floating over image */}
       <div 
         className="audis-media-overlay fixed top-0 left-0 right-0 md:left-20 lg:left-60 z-40 max-w-md sm:max-w-2xl md:max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between pointer-events-none"
-        style={{ paddingTop: 'max(env(safe-area-inset-top), 10px)' }}
+        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 12px)' }}
       >
         <button
           onClick={onBack}

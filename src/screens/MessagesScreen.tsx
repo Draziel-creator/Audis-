@@ -112,7 +112,9 @@ import {
   outboxItemToMessage,
   OutboxQueuedItem,
   getLocalChatWallpaperUrl,
-  LOCAL_WALLPAPER_SENTINEL
+  LOCAL_WALLPAPER_SENTINEL,
+  cacheRemoteMediaForOffline,
+  getOfflineCachedMediaUrl
 } from '../services/offlineMessagingCache';
 import {
   getMessagingSettings,
@@ -276,6 +278,61 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   useEffect(() => {
     usersMapRef.current = usersMap;
   }, [usersMap]);
+
+  const [brokenAvatarKeys, setBrokenAvatarKeys] = useState<Record<string, boolean>>({});
+  const [offlineAvatarMap, setOfflineAvatarMap] = useState<Record<string, string>>({});
+  const requestedAvatarCacheRef = useRef<Set<string>>(new Set());
+
+  const resolveAvatarSrc = (u?: Partial<UserProfile> | any | null, rawDirect?: string | null): string => {
+    const candidateDirect = typeof rawDirect === 'string' ? rawDirect.trim() : '';
+    const rawUrl = typeof u?.photoURL === 'string' ? u.photoURL.trim() : '';
+    const rawB64 = typeof u?.photoBase64 === 'string' ? u.photoBase64.trim() : '';
+    const rawKey = String(u?.profileImageKey || u?.photoKey || '').trim();
+
+    const resolved =
+      (candidateDirect && (candidateDirect.startsWith('http') || candidateDirect.startsWith('data:')) ? candidateDirect : '') ||
+      (rawUrl && (rawUrl.startsWith('http') || rawUrl.startsWith('data:')) ? rawUrl : '') ||
+      rawB64 ||
+      (rawKey ? getWorkerMediaUrl(rawKey, currentUser?.uid) || '' : '') ||
+      (candidateDirect ? getWorkerMediaUrl(candidateDirect, currentUser?.uid) || '' : '') ||
+      (rawUrl ? getWorkerMediaUrl(rawUrl, currentUser?.uid) || '' : '');
+
+    if (!resolved) return '';
+    return offlineAvatarMap[resolved] || resolved;
+  };
+
+  useEffect(() => {
+    const urlsToHydrate = new Set<string>();
+    Object.values(usersMap).forEach((u) => {
+      const url = resolveAvatarSrc(u);
+      if (url && url.startsWith('http')) urlsToHydrate.add(url);
+    });
+    chats.forEach((c) => {
+      if (c.photoUrl) {
+        const u = resolveAvatarSrc(null, c.photoUrl);
+        if (u && u.startsWith('http')) urlsToHydrate.add(u);
+      }
+      if (c.otherUser) {
+        const u = resolveAvatarSrc(c.otherUser);
+        if (u && u.startsWith('http')) urlsToHydrate.add(u);
+      }
+    });
+
+    const urls = Array.from(urlsToHydrate).slice(0, 45);
+    urls.forEach((url) => {
+      if (isOnline && !requestedAvatarCacheRef.current.has(url)) {
+        requestedAvatarCacheRef.current.add(url);
+        void cacheRemoteMediaForOffline(url);
+      }
+      if (!offlineAvatarMap[url]) {
+        void getOfflineCachedMediaUrl(url).then((cachedObjUrl) => {
+          if (cachedObjUrl && cachedObjUrl !== url) {
+            setOfflineAvatarMap((prev) => (prev[url] ? prev : { ...prev, [url]: cachedObjUrl }));
+          }
+        });
+      }
+    });
+  }, [chats, usersMap, isOnline]);
 
   const [outboxItems, setOutboxItems] = useState<OutboxQueuedItem[]>([]);
   const [outboxObjectUrls, setOutboxObjectUrls] = useState<Record<string, string>>({});
@@ -3172,7 +3229,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
   const activeChatTyping = getTypingIndicatorForChat(activeChat);
   const groupOnlineCount =
-    activeChat?.type === 'group' && Array.isArray(activeChat.participants)
+    isOnline && activeChat?.type === 'group' && Array.isArray(activeChat.participants)
       ? activeChat.participants.filter((uid) => {
           if (uid === currentUser?.uid) return true;
           const u = usersMap[uid];
@@ -3212,13 +3269,17 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   const canDisplayOnline = msgSettings.whoCanSeeOnline !== 'nobody';
   const canDisplayLastSeen = msgSettings.whoCanSeeLastSeen !== 'nobody';
 
+  const activeChatGroupPhotoSrc = resolveAvatarSrc(null, activeChat?.photoUrl);
+  const activeChatOtherPhotoSrc = resolveAvatarSrc(activeChatOtherUser);
+  const activeHeaderAvatarBroken = Boolean(brokenAvatarKeys[`header_${activeChatId}`]);
+
   const activeChatPaneNode = activeChatId ? (
-        <div className="flex-1 flex flex-col h-screen md:h-full bg-zinc-950 text-white relative overflow-hidden">
+        <div className="flex-1 flex flex-col h-[100dvh] md:h-full min-h-0 bg-zinc-950 text-white relative overflow-hidden">
           {/* Edge-to-Edge Fullscreen Chat Wallpaper starting at top-0 (Header + Messages + Composer) */}
           {activeWallpaperUrl && (
             <div
-              className="pointer-events-none absolute inset-0 top-0 z-0 bg-cover bg-center"
-              style={{ backgroundImage: `url(${activeWallpaperUrl})` }}
+              className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center bg-no-repeat"
+              style={{ backgroundImage: `url("${activeWallpaperUrl}")` }}
               aria-hidden="true"
             >
               <div className="absolute inset-0 bg-black/45" />
@@ -3227,9 +3288,10 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
           {/* Conversation Top Header */}
           <header
-            className={`sticky top-0 z-30 border-b border-zinc-800/70 px-3 py-2.5 flex items-center justify-between ${
+            className={`relative shrink-0 z-30 border-b border-zinc-800/70 px-3 py-2.5 flex items-center justify-between ${
               activeWallpaperUrl ? 'bg-zinc-950/60 backdrop-blur-md' : 'bg-zinc-950/90 backdrop-blur-md'
             }`}
+            style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 10px)' }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -3268,10 +3330,14 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                     <LogoAUDIS size={24} />
                   </div>
                 ) : activeChat?.type === 'group' ? (
-                  activeChat.photoUrl ? (
+                  activeChatGroupPhotoSrc && !activeHeaderAvatarBroken ? (
                     <img
-                      src={activeChat.photoUrl}
+                      src={activeChatGroupPhotoSrc}
                       alt={activeChatDisplayName}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setBrokenAvatarKeys((prev) => ({ ...prev, [`header_${activeChatId}`]: true }))
+                      }
                       className="w-10 h-10 rounded-full object-cover border border-purple-500/40 shadow-sm"
                     />
                   ) : (
@@ -3279,10 +3345,14 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                       <Users size={18} />
                     </div>
                   )
-                ) : activeChatOtherUser?.photoURL || activeChatOtherUser?.photoBase64 ? (
+                ) : activeChatOtherPhotoSrc && !activeHeaderAvatarBroken ? (
                   <img
-                    src={activeChatOtherUser.photoURL || activeChatOtherUser.photoBase64}
-                    alt={activeChatOtherUser.displayName}
+                    src={activeChatOtherPhotoSrc}
+                    alt={activeChatDisplayName}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setBrokenAvatarKeys((prev) => ({ ...prev, [`header_${activeChatId}`]: true }))
+                    }
                     className="w-10 h-10 rounded-full object-cover border border-zinc-700 shadow-sm"
                   />
                 ) : (
@@ -3291,8 +3361,8 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                   </div>
                 )}
 
-                {/* Real-time Green Online Dot */}
-                {!activeChat?.isAi && !activeChat?.isOfficial && activeChat?.type !== 'group' && canDisplayOnline && presence.isOnline && (
+                {/* Real-time Green Online Dot (Strictly gated on real device online status) */}
+                {!activeChat?.isAi && !activeChat?.isOfficial && activeChat?.type !== 'group' && canDisplayOnline && isOnline && presence.isOnline && (
                   <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-zinc-950 animate-pulse" />
                 )}
               </div>
@@ -3369,6 +3439,8 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                         </>
                       )}
                     </span>
+                  ) : !isOnline ? (
+                    <span>Hors ligne</span>
                   ) : canDisplayOnline && presence.isOnline ? (
                     <span className="text-emerald-400 font-semibold flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
@@ -3717,14 +3789,14 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
           )}
 
           {/* Messages Area with Custom Wallpaper + Subtle Rainbow Backdrop for AI Chat Only */}
-          <div className="flex-1 relative overflow-hidden flex flex-col">
+          <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
             {activeChatId === 'audis_ai_chat' && (
               <div
                 className="pointer-events-none absolute inset-0 audis-ai-rainbow-bg z-0"
                 aria-hidden="true"
               />
             )}
-            <main className="relative z-10 flex-1 overflow-y-auto px-2 sm:px-3 py-2 space-y-2.5 bg-transparent">
+            <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 sm:px-3 py-2 space-y-2.5 bg-transparent">
             {displayedMessages.length === 0 && !aiThinking ? (
               <div className="text-center py-16 text-zinc-500 space-y-2">
                 <div className="w-12 h-12 mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400">
@@ -4483,9 +4555,10 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
           {/* Bottom Chat Input Bar (z-30 cleanly above messages main z-10) */}
           <footer
-            className={`relative z-30 p-3 border-t border-zinc-800/70 backdrop-blur-md ${
+            className={`relative shrink-0 z-30 p-3 border-t border-zinc-800/70 backdrop-blur-md ${
               activeWallpaperUrl ? 'bg-zinc-950/70' : 'bg-zinc-950/95'
             }`}
+            style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 12px)' }}
           >
             {isRecordingAudio ? (
               /* Active Voice Recording Bar with 3 Voice Cleaners */
@@ -4906,13 +4979,25 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                         className="p-3.5 hover:bg-zinc-800/60 transition-colors flex items-center justify-between cursor-pointer group"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          {item.otherUserPhoto ? (
-                            <img src={item.otherUserPhoto} alt={item.otherUserName} className="w-11 h-11 rounded-full object-cover border border-zinc-700 shrink-0" />
-                          ) : (
-                            <div className="w-11 h-11 rounded-full bg-blue-600/30 text-blue-300 font-bold flex items-center justify-center text-sm border border-blue-500/30 shrink-0">
-                              {(item.otherUserName || 'U').charAt(0)}
-                            </div>
-                          )}
+                          {(() => {
+                            const callAvatarSrc = resolveAvatarSrc(null, item.otherUserPhoto);
+                            const callAvatarBroken = Boolean(brokenAvatarKeys[`call_${item.id}`]);
+                            return callAvatarSrc && !callAvatarBroken ? (
+                              <img
+                                src={callAvatarSrc}
+                                alt={item.otherUserName}
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setBrokenAvatarKeys((prev) => ({ ...prev, [`call_${item.id}`]: true }))
+                                }
+                                className="w-11 h-11 rounded-full object-cover border border-zinc-700 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-11 h-11 rounded-full bg-blue-600/30 text-blue-300 font-bold flex items-center justify-center text-sm border border-blue-500/30 shrink-0">
+                                {(item.otherUserName || 'U').charAt(0)}
+                              </div>
+                            );
+                          })()}
 
                           <div className="min-w-0">
                             <h3 className={`text-xs font-bold transition-colors truncate ${isMissed ? 'text-rose-400' : 'text-white group-hover:text-blue-400'}`}>
@@ -5292,17 +5377,25 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
                             {/* Bottom-left: SMALL PROFILE PHOTO IN CIRCLE */}
                             <div className="absolute bottom-2 left-2 z-10">
-                              {st.userPhoto ? (
-                                <img
-                                  src={st.userPhoto}
-                                  alt="Avatar"
-                                  className="w-7 h-7 rounded-full object-cover border-2 border-blue-500 shadow-md"
-                                />
-                              ) : (
-                                <div className="w-7 h-7 rounded-full bg-blue-600 border-2 border-blue-400 text-white text-[10px] font-bold flex items-center justify-center shadow-md">
-                                  {st.userName?.charAt(0) || 'U'}
-                                </div>
-                              )}
+                              {(() => {
+                                const stPhoto = resolveAvatarSrc(null, st.userPhoto);
+                                const stBroken = Boolean(brokenAvatarKeys[`st_${st.id}`]);
+                                return stPhoto && !stBroken ? (
+                                  <img
+                                    src={stPhoto}
+                                    alt="Avatar"
+                                    referrerPolicy="no-referrer"
+                                    onError={() =>
+                                      setBrokenAvatarKeys((prev) => ({ ...prev, [`st_${st.id}`]: true }))
+                                    }
+                                    className="w-7 h-7 rounded-full object-cover border-2 border-blue-500 shadow-md"
+                                  />
+                                ) : (
+                                  <div className="w-7 h-7 rounded-full bg-blue-600 border-2 border-blue-400 text-white text-[10px] font-bold flex items-center justify-center shadow-md">
+                                    {st.userName?.charAt(0) || 'U'}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         );
@@ -5420,7 +5513,9 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                     const name = (isAi || isOfficial || isGroup || isChannel)
                       ? (chat.name || liveOtherUser?.displayName || 'Membre AUDIS')
                       : (liveOtherUser?.displayName || (liveOtherUser as any)?.name || chat.name || 'Membre AUDIS');
-                    const photo = chat.photoUrl || liveOtherUser?.photoURL || liveOtherUser?.photoBase64;
+                    const groupPhoto = resolveAvatarSrc(null, chat.photoUrl);
+                    const photo = groupPhoto || resolveAvatarSrc(liveOtherUser);
+                    const rowAvatarBroken = Boolean(brokenAvatarKeys[`chat_${chat.id}`]);
                     const otherPres = formatPresenceStatus(liveOtherUser?.isOnline, liveOtherUser?.lastSeen);
                     const rowTyping = getTypingIndicatorForChat(chat);
                     const pendingOut = outboxItems.find((o) => o.chatId === chat.id);
@@ -5460,10 +5555,14 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                                   <LogoAUDIS size={28} />
                                 </div>
                               ) : isGroup ? (
-                                chat.photoUrl ? (
+                                groupPhoto && !rowAvatarBroken ? (
                                   <img
-                                    src={chat.photoUrl}
+                                    src={groupPhoto}
                                     alt={name}
+                                    referrerPolicy="no-referrer"
+                                    onError={() =>
+                                      setBrokenAvatarKeys((prev) => ({ ...prev, [`chat_${chat.id}`]: true }))
+                                    }
                                     className="w-12 h-12 rounded-full object-cover border border-purple-500/30"
                                   />
                                 ) : (
@@ -5471,16 +5570,24 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                                     <Users size={20} />
                                   </div>
                                 )
-                              ) : photo ? (
-                                <img src={photo} alt={name} className="w-12 h-12 rounded-full object-cover border border-zinc-700" />
+                              ) : photo && !rowAvatarBroken ? (
+                                <img
+                                  src={photo}
+                                  alt={name}
+                                  referrerPolicy="no-referrer"
+                                  onError={() =>
+                                    setBrokenAvatarKeys((prev) => ({ ...prev, [`chat_${chat.id}`]: true }))
+                                  }
+                                  className="w-12 h-12 rounded-full object-cover border border-zinc-700"
+                                />
                               ) : (
                                 <div className="w-12 h-12 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm">
                                   {name.charAt(0)}
                                 </div>
                               )}
 
-                              {/* Online Green dot */}
-                              {!isAi && !isOfficial && !isGroup && canDisplayOnline && otherPres.isOnline && (
+                              {/* Online Green dot (Only when current device has real internet) */}
+                              {!isAi && !isOfficial && !isGroup && canDisplayOnline && isOnline && otherPres.isOnline && (
                                 <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-zinc-950 animate-pulse" />
                               )}
                             </div>
@@ -5548,7 +5655,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
           );
 
   return (
-    <div className={`flex-1 flex flex-col bg-zinc-950 text-zinc-100 ${isWideScreen ? 'h-screen overflow-hidden' : 'min-h-screen'}`}>
+    <div className={`flex-1 flex flex-col bg-zinc-950 text-zinc-100 ${(isWideScreen || activeChatId) ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'}`}>
       {/* Permanently mounted file inputs (identical mechanism to StatusCreatorModal) */}
       <input
         ref={imageInputRef}
@@ -5580,15 +5687,15 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
             desktopSplitMode={true}
           />
         ) : (
-          <div className="flex-1 flex h-screen overflow-hidden w-full">
+          <div className="flex-1 flex h-[100dvh] overflow-hidden w-full">
             {/* LEFT PANE: Contacts / Groups / Calls / Statuses (Telegram & WhatsApp Style) */}
-            <div className="w-[340px] lg:w-[390px] xl:w-[410px] shrink-0 h-screen overflow-y-auto border-r border-zinc-800/80 px-3.5 py-4 space-y-4">
+            <div className="w-[340px] lg:w-[390px] xl:w-[410px] shrink-0 h-[100dvh] overflow-y-auto border-r border-zinc-800/80 px-3.5 py-4 space-y-4">
               {listTopControlsNode}
               {listBodyNode}
             </div>
 
             {/* RIGHT PANE: Opened Conversation OR Empty Placeholder */}
-            <div className="flex-1 flex flex-col h-screen overflow-hidden relative min-w-0">
+            <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden relative min-w-0">
               {activeChatPaneNode || (
                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4 bg-zinc-950">
                   <div className="w-20 h-20 rounded-3xl bg-blue-600/10 border border-blue-500/25 flex items-center justify-center text-blue-400 shadow-xl">
@@ -5626,7 +5733,10 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
       ) : activeChatId ? (
         activeChatPaneNode
       ) : (
-        <div className="flex-1 flex flex-col w-full max-w-4xl mx-auto px-2 sm:px-4 py-3 sm:py-4 pb-24 space-y-4">
+        <div
+          className="flex-1 flex flex-col w-full max-w-4xl mx-auto px-2 sm:px-4 py-3 sm:py-4 pb-24 space-y-4"
+          style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 12px)' }}
+        >
           {listTopControlsNode}
           {activeTab === 'chaines' ? (
             <ChannelsView onOpenPublicProfile={onOpenSellerProfile} />

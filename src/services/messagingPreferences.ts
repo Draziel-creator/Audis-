@@ -227,8 +227,21 @@ function base64UrlToUint8Array(str: string): Uint8Array<ArrayBuffer> {
   return arr;
 }
 
+function getNativeBiometricPlugin(): any {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as any).Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+  return cap?.Plugins?.AudisBiometric || null;
+}
+
 export async function isPlatformBiometricAvailable(): Promise<boolean> {
   try {
+    const nativeBio = getNativeBiometricPlugin();
+    if (nativeBio?.isAvailable) {
+      const res = await nativeBio.isAvailable();
+      return Boolean(res?.available);
+    }
+
     if (
       typeof window === 'undefined' ||
       typeof PublicKeyCredential === 'undefined' ||
@@ -260,6 +273,28 @@ export function clearBiometricCredential(uid?: string): void {
 
 export async function enrollMessagingBiometric(uid: string, displayName: string): Promise<{ ok: boolean; error?: string }> {
   try {
+    const nativeBio = getNativeBiometricPlugin();
+    if (nativeBio?.authenticate) {
+      const avail = await nativeBio.isAvailable?.();
+      if (!avail?.available) {
+        return {
+          ok: false,
+          error: "Aucune empreinte digitale enregistrée dans les paramètres de votre téléphone."
+        };
+      }
+      const authRes = await nativeBio.authenticate({
+        title: "Activer l'empreinte AUDIS",
+        subtitle: "Confirmez votre empreinte digitale pour déverrouiller la messagerie",
+        negativeButtonText: 'Annuler'
+      });
+      if (!authRes?.authenticated) {
+        return { ok: false, error: 'Authentification biométrique annulée.' };
+      }
+      localStorage.setItem(`${BIOMETRIC_CRED_PREFIX}${uid || 'local'}`, 'native_android_biometric');
+      localStorage.setItem(`${BIOMETRIC_CRED_PREFIX}local`, 'native_android_biometric');
+      return { ok: true };
+    }
+
     const supported = await isPlatformBiometricAvailable();
     if (!supported) {
       return {
@@ -317,6 +352,20 @@ export async function verifyMessagingBiometric(uid?: string): Promise<{ ok: bool
     if (!savedId) {
       return { ok: false, error: 'Aucune empreinte configurée.' };
     }
+
+    const nativeBio = getNativeBiometricPlugin();
+    if (nativeBio?.authenticate) {
+      const authRes = await nativeBio.authenticate({
+        title: 'Déverrouiller AUDIS Messagerie',
+        subtitle: 'Utilisez votre empreinte digitale',
+        negativeButtonText: 'Utiliser le code PIN'
+      });
+      if (authRes?.authenticated) {
+        return { ok: true };
+      }
+      return { ok: false, error: 'Empreinte non reconnue.' };
+    }
+
     const supported = await isPlatformBiometricAvailable();
     if (!supported) {
       return { ok: false, error: 'Capteur biométrique indisponible.' };

@@ -1,14 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Download, Smartphone, X, Sparkles, ShieldCheck } from 'lucide-react';
+import { Download, Smartphone, X, ShieldCheck } from 'lucide-react';
 import LogoAUDIS from './LogoAUDIS';
+import { CANONICAL_APK_DOWNLOAD_URL, CANONICAL_APK_FILENAME } from '../utils/publicUrl';
 
 /**
  * Détecte si l'utilisateur est déjà dans une application mobile (PWA installée, standalone, TWA ou WebView)
  */
 export function isAppOrStandalone(): boolean {
   if (typeof window === 'undefined') return false;
-  
+
+  // 0. Capacitor Native APK
+  if ((window as any).Capacitor?.isNativePlatform?.()) return true;
+
   // 1. PWA Standalone display mode
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
   if (isStandalone) return true;
@@ -68,10 +72,11 @@ export const WebDownloadBanner: React.FC = () => {
   }
 
   const handleDownloadApk = () => {
-    // Déclenche le téléchargement du fichier APK
+    // Lance directement le téléchargement de app-debug.apk sans ouvrir de nouvelle page
     const link = document.createElement('a');
-    link.href = '/audis-app.apk';
-    link.download = 'audis-app.apk';
+    link.href = CANONICAL_APK_DOWNLOAD_URL;
+    link.download = CANONICAL_APK_FILENAME;
+    link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

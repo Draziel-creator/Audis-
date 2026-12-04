@@ -1554,7 +1554,7 @@ export const CallModal: React.FC<CallModalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-between overflow-hidden select-none"
+      className="fixed inset-0 z-50 h-[100dvh] bg-zinc-950 flex flex-col items-center justify-between overflow-hidden select-none"
       onMouseMove={onPipTouchMove}
       onMouseUp={onPipTouchEnd}
       onTouchMove={onPipTouchMove}
@@ -1722,13 +1722,13 @@ export const CallModal: React.FC<CallModalProps> = ({
         </div>
       ) : (
         /* Audio Call View / Connecting View: Clean, sleek avatar with soundwaves */
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center w-full max-w-md text-center px-4 my-auto">
+        <div className="relative z-10 flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center w-full max-w-md text-center px-4 py-2">
           {/* Subtle background pulse */}
           <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-25">
             <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-blue-600 blur-3xl animate-pulse" />
           </div>
 
-          <div className="relative inline-block mx-auto mb-8">
+          <div className="relative inline-block mx-auto mb-5 sm:mb-8">
             {/* Dynamic Acoustic Soundwave ripples reacting to speech */}
             {callState === 'connected' && isSpeaking && (
               <>
@@ -1742,7 +1742,7 @@ export const CallModal: React.FC<CallModalProps> = ({
               <img
                 src={photo}
                 alt={name}
-                className={`w-36 h-36 rounded-full object-cover border-4 transition-all duration-300 shadow-2xl relative z-10 ${
+                className={`w-28 h-28 sm:w-36 sm:h-36 rounded-full object-cover border-4 transition-all duration-300 shadow-2xl relative z-10 ${
                   callState === 'connected' && isSpeaking
                     ? 'border-blue-400 ring-4 ring-blue-500/30 scale-105'
                     : 'border-zinc-800'
@@ -1750,7 +1750,7 @@ export const CallModal: React.FC<CallModalProps> = ({
               />
             ) : (
               <div
-                className={`w-36 h-36 rounded-full bg-zinc-900 border-4 text-zinc-300 font-black text-5xl flex items-center justify-center shadow-2xl transition-all duration-300 relative z-10 ${
+                className={`w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-zinc-900 border-4 text-zinc-300 font-black text-4xl sm:text-5xl flex items-center justify-center shadow-2xl transition-all duration-300 relative z-10 ${
                   callState === 'connected' && isSpeaking
                     ? 'border-blue-400 ring-4 ring-blue-500/30 scale-105'
                     : 'border-zinc-800'
@@ -1822,7 +1822,10 @@ export const CallModal: React.FC<CallModalProps> = ({
       {/* =========================================================================
           TOP BAR (No unnecessary branding labels, just the INVITER button)
          ========================================================================= */}
-      <header className="relative z-20 w-full px-4 pt-4 flex items-center justify-between">
+      <header
+        className="relative z-20 shrink-0 w-full px-4 pt-4 flex items-center justify-between"
+        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 16px)' }}
+      >
         {/* Call Timer or Status in Video Mode */}
         {callType === 'video' && callState === 'connected' ? (
           <div className="px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-xs font-mono font-bold text-emerald-400 shadow-lg">
@@ -1849,7 +1852,10 @@ export const CallModal: React.FC<CallModalProps> = ({
       {/* =========================================================================
           BOTTOM CONTROLS BAR (Sleek, refined icons)
          ========================================================================= */}
-      <footer className="relative z-20 w-full max-w-md pb-8 px-4 flex flex-col items-center gap-6">
+      <footer
+        className="relative z-20 shrink-0 w-full max-w-md pb-8 px-4 flex flex-col items-center gap-6"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 24px)' }}
+      >
         {callState === 'ringing' && isIncoming ? (
           /* Incoming Call Actions: DÉCROCHER (Green) or RACCROCHER (Red) */
           <div className="w-full flex items-center justify-around px-4">

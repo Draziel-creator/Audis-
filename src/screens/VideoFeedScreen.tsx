@@ -42,6 +42,7 @@ import {
   OFFLINE_ERROR_MESSAGE,
   isLikelyNetworkError
 } from '../utils/network';
+import { buildCanonicalVideoUrl } from '../utils/publicUrl';
 import { useLanguage } from '../context/LanguageContext';
 import {
   fetchUserMediaLikes,
@@ -1368,8 +1369,7 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
   const handleCopyLink = async () => {
     if (!currentVideo) return;
     await handleRecordShare(currentVideo);
-    const canonicalVideoId = encodeURIComponent(currentVideo.mediaId || currentVideo.id);
-    const shareUrl = `${window.location.origin}/video/${canonicalVideoId}`;
+    const shareUrl = buildCanonicalVideoUrl(currentVideo.mediaId || currentVideo.id);
     try {
       await navigator.clipboard.writeText(shareUrl);
     } catch {}
@@ -1995,7 +1995,10 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
     const showOfflineState = offlineError || !isOnline;
     return (
       <div className="audis-media-overlay fixed inset-0 md:left-20 lg:left-60 z-30 bg-black flex flex-col items-center justify-center p-6 text-center select-none">
-        <header className="absolute top-0 inset-x-0 pt-4 px-4 flex items-center justify-between z-30">
+        <header
+          className="absolute top-0 inset-x-0 pt-4 px-4 flex items-center justify-between z-30"
+          style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 16px)' }}
+        >
           <div className="w-10" />
           <div className="flex items-center gap-6 text-sm font-bold">
             <button
@@ -2144,7 +2147,10 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
       {/* =========================================================================
           TOP BAR: Clean TikTok header — ONLY "Suivi | Pour Vous" + Home button
          ========================================================================= */}
-      <header className="absolute top-0 left-0 right-0 z-40 pt-4 px-4 pb-2 flex items-center justify-between pointer-events-auto bg-gradient-to-b from-black/60 via-black/20 to-transparent">
+      <header
+        className="absolute top-0 left-0 right-0 z-40 pt-4 px-4 pb-2 flex items-center justify-between pointer-events-auto bg-gradient-to-b from-black/60 via-black/20 to-transparent"
+        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 16px)' }}
+      >
         <div className="w-10" />
         <div className="flex items-center gap-4 text-sm font-black drop-shadow-md">
           <button
@@ -2993,87 +2999,6 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
                   </div>
                 )}
 
-                {/* Barre de progression vidéo directement en bas de la description */}
-                {(() => {
-                  const trimStartSec = Math.max(0, Number(slideEffective.trimStart || 0));
-                  const trimEndRaw = Number(slideEffective.trimEnd || 0);
-                  const effDuration = isActiveSlide && videoDuration > 0 ? videoDuration : 0;
-                  const maxSec = trimEndRaw > trimStartSec + 0.5 && effDuration > 0
-                    ? Math.min(effDuration, trimEndRaw)
-                    : effDuration;
-                  const spanSec = Math.max(0.1, maxSec - trimStartSec);
-                  const curSec = isActiveSlide ? Math.max(trimStartSec, videoCurrentTime) : 0;
-                  const progressPct = effDuration > 0
-                    ? Math.max(0, Math.min(100, ((curSec - trimStartSec) / spanSec) * 100))
-                    : 0;
-
-                  return (
-                    <div
-                      className="pt-1 flex items-center gap-2 select-none"
-                      onClick={(e) => e.stopPropagation()}
-                      onTouchStart={(e) => e.stopPropagation()}
-                      onTouchMove={(e) => e.stopPropagation()}
-                      onTouchEnd={(e) => e.stopPropagation()}
-                    >
-                      <div
-                        role="slider"
-                        aria-label="Progression de la vidéo"
-                        aria-valuemin={0}
-                        aria-valuemax={Math.round(spanSec)}
-                        aria-valuenow={Math.round(Math.max(0, curSec - trimStartSec))}
-                        onPointerDown={(e) => {
-                          if (!isActiveSlide) return;
-                          e.stopPropagation();
-                          e.currentTarget.setPointerCapture?.(e.pointerId);
-                          setIsScrubbingProgress(true);
-                          seekActiveVideoFromPointer(e, trimStartSec, trimEndRaw);
-                        }}
-                        onPointerMove={(e) => {
-                          if (!isActiveSlide || !isScrubbingProgress) return;
-                          e.stopPropagation();
-                          seekActiveVideoFromPointer(e, trimStartSec, trimEndRaw);
-                        }}
-                        onPointerUp={(e) => {
-                          if (!isActiveSlide) return;
-                          e.stopPropagation();
-                          if (isScrubbingProgress) {
-                            seekActiveVideoFromPointer(e, trimStartSec, trimEndRaw);
-                            setIsScrubbingProgress(false);
-                          }
-                        }}
-                        onPointerCancel={(e) => {
-                          e.stopPropagation();
-                          setIsScrubbingProgress(false);
-                        }}
-                        className="relative flex-1 py-2 -my-1.5 flex items-center cursor-pointer group touch-none"
-                      >
-                        <div
-                          className={`relative w-full rounded-full bg-white/25 overflow-visible transition-all ${
-                            isScrubbingProgress ? 'h-[5px]' : 'h-[3px] group-hover:h-[5px]'
-                          }`}
-                        >
-                          <div
-                            className="h-full rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.65)] transition-[width] duration-75"
-                            style={{ width: `${progressPct}%` }}
-                          />
-                          <div
-                            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rounded-full bg-white shadow-md transition-transform ${
-                              isScrubbingProgress
-                                ? 'w-3 h-3 scale-100'
-                                : 'w-2.5 h-2.5 scale-0 group-hover:scale-100'
-                            }`}
-                            style={{ left: `${progressPct}%` }}
-                          />
-                        </div>
-                      </div>
-                      {effDuration > 0 && (
-                        <span className="text-[10px] font-mono font-bold text-white/80 drop-shadow shrink-0 tabular-nums">
-                          {formatDurationLabel(Math.max(0, curSec - trimStartSec))} / {formatDurationLabel(spanSec)}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })()}
               </div>
 
               {/* =====================================================================
@@ -3122,6 +3047,93 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
                   )}
                 </div>
               </button>
+
+              {/* Edge-to-edge ultra-thin Reels progress bar (2px at rest with hidden timer; thickens + timer ONLY while scrubbing) */}
+              {(() => {
+                const trimStartSec = Math.max(0, Number(slideEffective.trimStart || 0));
+                const trimEndRaw = Number(slideEffective.trimEnd || 0);
+                const effDuration = isActiveSlide && videoDuration > 0 ? videoDuration : 0;
+                const maxSec =
+                  trimEndRaw > trimStartSec + 0.5 && effDuration > 0
+                    ? Math.min(effDuration, trimEndRaw)
+                    : effDuration;
+                const spanSec = Math.max(0.1, maxSec - trimStartSec);
+                const curSec = isActiveSlide ? Math.max(trimStartSec, videoCurrentTime) : 0;
+                const progressPct =
+                  effDuration > 0
+                    ? Math.max(0, Math.min(100, ((curSec - trimStartSec) / spanSec) * 100))
+                    : 0;
+
+                return (
+                  <div
+                    className="absolute left-0 right-0 bottom-0 z-40 select-none pointer-events-auto"
+                    style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+                    onClick={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchMove={(e) => e.stopPropagation()}
+                    onTouchEnd={(e) => e.stopPropagation()}
+                  >
+                    {isActiveSlide && isScrubbingProgress && effDuration > 0 && (
+                      <div className="mb-3 flex justify-center pointer-events-none">
+                        <span className="px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-[11px] font-mono font-bold text-white shadow-lg tabular-nums">
+                          {formatDurationLabel(Math.max(0, curSec - trimStartSec))} / {formatDurationLabel(spanSec)}
+                        </span>
+                      </div>
+                    )}
+                    <div
+                      role="slider"
+                      aria-label="Progression de la vidéo"
+                      aria-valuemin={0}
+                      aria-valuemax={Math.round(spanSec)}
+                      aria-valuenow={Math.round(Math.max(0, curSec - trimStartSec))}
+                      onPointerDown={(e) => {
+                        if (!isActiveSlide) return;
+                        e.stopPropagation();
+                        e.currentTarget.setPointerCapture?.(e.pointerId);
+                        setIsScrubbingProgress(true);
+                        seekActiveVideoFromPointer(e, trimStartSec, trimEndRaw);
+                      }}
+                      onPointerMove={(e) => {
+                        if (!isActiveSlide || !isScrubbingProgress) return;
+                        e.stopPropagation();
+                        seekActiveVideoFromPointer(e, trimStartSec, trimEndRaw);
+                      }}
+                      onPointerUp={(e) => {
+                        if (!isActiveSlide) return;
+                        e.stopPropagation();
+                        if (isScrubbingProgress) {
+                          seekActiveVideoFromPointer(e, trimStartSec, trimEndRaw);
+                          setIsScrubbingProgress(false);
+                        }
+                      }}
+                      onPointerCancel={(e) => {
+                        e.stopPropagation();
+                        setIsScrubbingProgress(false);
+                      }}
+                      className="w-full pt-3 pb-0.5 flex items-end cursor-pointer touch-none"
+                    >
+                      <div
+                        className={`relative w-full overflow-visible transition-all duration-100 ${
+                          isActiveSlide && isScrubbingProgress ? 'h-[6px] bg-white/30' : 'h-[2px] bg-white/20'
+                        }`}
+                      >
+                        <div
+                          className={`h-full transition-[width] duration-75 ${
+                            isActiveSlide && isScrubbingProgress ? 'bg-white shadow-[0_0_10px_rgba(255,255,255,0.85)]' : 'bg-white/85'
+                          }`}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                        {isActiveSlide && isScrubbingProgress && (
+                          <div
+                            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-lg"
+                            style={{ left: `${progressPct}%` }}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
               </div>
 
               {/* TikTok PC Right-Side Companion Panel (Navigation + Infos Créateur + Produit) */}
@@ -3320,7 +3332,10 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
       {/* =========================================================================
           BOTTOM BAR: TRANSPARENT HOLLOW WHITE OUTLINE "+" PUBLISH BUTTON
          ========================================================================= */}
-      <footer className="md:hidden absolute bottom-3 left-0 right-0 z-40 flex items-center justify-center pointer-events-none pb-safe">
+      <footer
+        className="md:hidden absolute bottom-3 left-0 right-0 z-40 flex items-center justify-center pointer-events-none pb-safe"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 10px)' }}
+      >
         <button
           type="button"
           onClick={onOpenPublishVideo}
@@ -3726,8 +3741,7 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
             </div>
 
             {(() => {
-              const canonicalVideoId = encodeURIComponent(currentVideo.mediaId || currentVideo.id);
-              const shareUrl = `${window.location.origin}/video/${canonicalVideoId}`;
+              const shareUrl = buildCanonicalVideoUrl(currentVideo.mediaId || currentVideo.id);
               const shareText = encodeURIComponent(
                 `Regarde cette vidéo sur AUDIS : "${currentVideo.title || 'AUDIS Reels'}"\n${shareUrl}`
               );

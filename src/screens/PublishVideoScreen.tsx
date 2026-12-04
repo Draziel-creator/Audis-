@@ -779,11 +779,12 @@ export const PublishVideoScreen: React.FC<PublishVideoScreenProps> = ({
     <div className="fixed inset-0 md:left-20 lg:left-60 z-30 bg-zinc-950 text-white flex flex-col overflow-hidden select-none">
       {/* Top Header */}
       <header
-        className={`h-14 px-4 flex items-center justify-between shrink-0 z-30 ${
+        className={`min-h-14 px-4 py-2 flex items-center justify-between shrink-0 z-30 ${
           step === 'select'
             ? 'absolute top-0 inset-x-0 bg-transparent border-transparent'
             : 'border-b border-zinc-800 bg-zinc-900/80 backdrop-blur-md'
         }`}
+        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 10px)' }}
       >
         <button
           type="button"
@@ -834,7 +835,10 @@ export const PublishVideoScreen: React.FC<PublishVideoScreenProps> = ({
           STEP 1: SELECT VIDEO (Local Fullscreen Background Video + Transparent Buttons)
          ========================================================================= */}
       {step === 'select' && (
-        <div className="relative flex-1 w-full h-full flex flex-col items-center justify-end pb-16 px-6 overflow-hidden">
+        <div
+          className="relative flex-1 w-full h-full flex flex-col items-center justify-end pb-16 px-6 overflow-hidden"
+          style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 64px)' }}
+        >
           <video
             src="/assets/videos/fond_publication.mp4"
             autoPlay
