@@ -334,7 +334,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Application Android (APK) -> connexion Google native dans l'app sans sortir du WebView
         const nativeRes = await cap.Plugins.AudisGoogleAuth.signIn({});
         if (!nativeRes?.idToken) {
-          throw new Error('Connexion Google impossible : jeton manquant.');
+          throw new Error(
+            'Connexion Google impossible : jeton manquant (ajoute SHA-1/SHA-256 et google-services.json dans Firebase).'
+          );
         }
         const credential = GoogleAuthProvider.credential(nativeRes.idToken);
         const fbRes = await signInWithCredential(auth, credential);
@@ -359,9 +361,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (code === '12501' || msg.includes('CANCELLED')) {
         throw new Error('Connexion Google annulée.');
       }
+      if (code === '7' || msg.includes('(7)') || code === 'auth/network-request-failed') {
+        const netMsg = 'Erreur réseau Google (code 7). Vérifie ta connexion internet puis réessaie.';
+        setAuthError(netMsg);
+        throw new Error(netMsg);
+      }
+      if (code === '10' || msg.includes('(10)') || msg.includes('code 10')) {
+        const shaMsg =
+          "Configuration Android Firebase requise (code 10) : ajoute les empreintes SHA-1 et SHA-256 de l'APK et le fichier android/app/google-services.json.";
+        setAuthError(shaMsg);
+        throw new Error(shaMsg);
+      }
+      if (code === '12500' || msg.includes('(12500)') || msg.includes('code 12500')) {
+        const cfgMsg =
+          "Erreur Google Sign-In (code 12500) : vérifie l'email d'assistance et l'activation du fournisseur Google dans Firebase Console.";
+        setAuthError(cfgMsg);
+        throw new Error(cfgMsg);
+      }
       if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
         setAuthError('Domaine non autorisé dans Firebase');
         throw new Error('Domaine non autorisé dans Firebase');
+      }
+      if (code === 'auth/invalid-credential' || msg.includes('invalid-credential')) {
+        const credMsg =
+          "Jeton Google refusé par Firebase. Vérifie que l'ID client Web OAuth et google-services.json correspondent au projet audis-cd.";
+        setAuthError(credMsg);
+        throw new Error(credMsg);
       }
       if (msg.includes('token-service-api') || msg.includes('securetoken.googleapis.com')) {
         console.warn('Google Sign-In note (API propagation):', msg);

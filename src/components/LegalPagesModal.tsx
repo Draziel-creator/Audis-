@@ -116,7 +116,10 @@ export const LegalPagesModal: React.FC<LegalPagesModalProps> = ({
   return (
     <div className="fixed inset-0 z-[120] bg-zinc-950 text-zinc-100 flex flex-col overflow-hidden">
       {/* Top Sticky Header */}
-      <header className="shrink-0 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800 px-3 sm:px-6 py-3">
+      <header
+        className="shrink-0 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800 px-3 sm:px-6 pb-3"
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
+      >
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-700/80 flex items-center justify-center shrink-0 shadow">

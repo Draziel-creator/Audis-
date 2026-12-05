@@ -2368,16 +2368,21 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
         kind: res.kind,
         fileName: file.name,
         fileSize: res.size,
-        fileMime: file.type || res.contentType,
+        fileMime: (file.type || res.contentType || '').split(';')[0].trim() || 'video/mp4',
         isGif,
         videoShape,
         viewOnce: mediaKind !== 'file' ? Boolean(viewOnce) : false,
         captionText,
         duration
       });
+      if (videoShape) {
+        showMsgToast('Audio-vidéo envoyé ✓');
+      }
     } catch (err: any) {
       console.error('Attachment upload error:', err);
-      if (activeChatId !== 'audis_ai_chat') {
+      const errMsg = String(err?.message || "Échec de l'envoi du fichier.");
+      const isWorkerRejection = errMsg.includes('HTTP 4') || errMsg.includes('rejeté') || errMsg.includes('suspendu');
+      if (activeChatId !== 'audis_ai_chat' && !isWorkerRejection) {
         await queueOfflineOutboxItem(
           {
             chatId: activeChatId,
@@ -3273,25 +3278,56 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   const activeChatOtherPhotoSrc = resolveAvatarSrc(activeChatOtherUser);
   const activeHeaderAvatarBroken = Boolean(brokenAvatarKeys[`header_${activeChatId}`]);
 
+  const chatTopInsetExtraPx =
+    72 +
+    (activeChat?.type === 'group' && activeGroupCall && activeGroupCall.status !== 'ended' ? 44 : 0) +
+    (activeChat?.orderContext ? 66 : 0) +
+    (activeChatId === 'audis_ai_chat' ? 40 : 0);
+
+  const chatBottomInsetExtraPx =
+    82 +
+    (replyMessage ? 54 : 0) +
+    (showQuickReplies ? 48 : 0) +
+    (sendingAudio || uploadingAttachment || audioSendError ? 46 : 0);
+
   const activeChatPaneNode = activeChatId ? (
-        <div className="flex-1 flex flex-col h-[100dvh] md:h-full min-h-0 bg-zinc-950 text-white relative overflow-hidden">
-          {/* Edge-to-Edge Fullscreen Chat Wallpaper starting at top-0 (Header + Messages + Composer) */}
+        <div className="fixed inset-0 z-30 md:relative md:inset-auto md:z-auto md:flex-1 h-[100dvh] md:h-full w-full min-h-0 bg-zinc-950 text-white overflow-hidden">
+          {/* Strictly FIXED & STATIC Wallpaper (never stretches, widens, or scrolls with messages) */}
           {activeWallpaperUrl && (
             <div
-              className="pointer-events-none absolute inset-0 z-0 bg-cover bg-center bg-no-repeat"
-              style={{ backgroundImage: `url("${activeWallpaperUrl}")` }}
+              className="pointer-events-none fixed inset-0 w-screen h-[100lvh] md:absolute md:w-full md:h-full z-0 overflow-hidden"
+              style={{ transform: 'translate3d(0,0,0)', willChange: 'transform' }}
               aria-hidden="true"
             >
+              <div
+                className="w-full h-full bg-cover bg-center bg-no-repeat"
+                style={{
+                  backgroundImage: `url("${activeWallpaperUrl}")`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center center',
+                  backgroundRepeat: 'no-repeat'
+                }}
+              />
               <div className="absolute inset-0 bg-black/45" />
             </div>
           )}
 
+          {/* Subtle Rainbow Backdrop for AI Chat Only (also fixed/static behind messages) */}
+          {activeChatId === 'audis_ai_chat' && (
+            <div
+              className="pointer-events-none absolute inset-0 audis-ai-rainbow-bg z-0"
+              aria-hidden="true"
+            />
+          )}
+
+          {/* FIXED Top Header Stack (WhatsApp style: messages scroll behind the translucent blurred bar) */}
+          <div className="absolute top-0 inset-x-0 z-30 flex flex-col">
           {/* Conversation Top Header */}
           <header
-            className={`relative shrink-0 z-30 border-b border-zinc-800/70 px-3 py-2.5 flex items-center justify-between ${
-              activeWallpaperUrl ? 'bg-zinc-950/60 backdrop-blur-md' : 'bg-zinc-950/90 backdrop-blur-md'
+            className={`relative shrink-0 border-b border-zinc-800/70 px-3 py-2.5 flex items-center justify-between backdrop-blur-md ${
+              activeWallpaperUrl ? 'bg-zinc-950/60' : 'bg-zinc-950/82'
             }`}
-            style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 10px)' }}
+            style={{ paddingTop: 'max(var(--safe-top, 0px), 10px)' }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -3788,15 +3824,16 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
             </div>
           )}
 
-          {/* Messages Area with Custom Wallpaper + Subtle Rainbow Backdrop for AI Chat Only */}
-          <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col">
-            {activeChatId === 'audis_ai_chat' && (
-              <div
-                className="pointer-events-none absolute inset-0 audis-ai-rainbow-bg z-0"
-                aria-hidden="true"
-              />
-            )}
-            <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 sm:px-3 py-2 space-y-2.5 bg-transparent">
+          </div>
+
+          {/* Full-Bleed Scrollable Messages Layer (scrolls ABOVE static wallpaper and BEHIND blurred header & footer) */}
+          <main
+            className="absolute inset-0 z-10 overflow-y-auto overscroll-contain px-2 sm:px-3 space-y-2.5 bg-transparent"
+            style={{
+              paddingTop: `calc(max(var(--safe-top, 0px), 10px) + ${chatTopInsetExtraPx}px)`,
+              paddingBottom: `calc(max(var(--safe-bottom, 0px), 12px) + ${chatBottomInsetExtraPx}px)`
+            }}
+          >
             {displayedMessages.length === 0 && !aiThinking ? (
               <div className="text-center py-16 text-zinc-500 space-y-2">
                 <div className="w-12 h-12 mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400">
@@ -4474,7 +4511,9 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
             <div ref={messagesEndRef} />
           </main>
-          </div>
+
+          {/* FIXED Bottom Composer Stack (WhatsApp style: messages scroll behind the translucent blurred bar) */}
+          <div className="absolute bottom-0 inset-x-0 z-30 flex flex-col">
 
           {/* Replying banner */}
           {replyMessage && (
@@ -4553,12 +4592,12 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
             </div>
           )}
 
-          {/* Bottom Chat Input Bar (z-30 cleanly above messages main z-10) */}
+          {/* Bottom Chat Input Bar */}
           <footer
-            className={`relative shrink-0 z-30 p-3 border-t border-zinc-800/70 backdrop-blur-md ${
-              activeWallpaperUrl ? 'bg-zinc-950/70' : 'bg-zinc-950/95'
+            className={`relative shrink-0 p-3 border-t border-zinc-800/70 backdrop-blur-md ${
+              activeWallpaperUrl ? 'bg-zinc-950/65' : 'bg-zinc-950/86'
             }`}
-            style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 12px)' }}
+            style={{ paddingBottom: 'max(var(--safe-bottom, 0px), 12px)' }}
           >
             {isRecordingAudio ? (
               /* Active Voice Recording Bar with 3 Voice Cleaners */
@@ -4779,6 +4818,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
               </div>
             )}
           </footer>
+          </div>
         </div>
   ) : null;
 
@@ -5735,7 +5775,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
       ) : (
         <div
           className="flex-1 flex flex-col w-full max-w-4xl mx-auto px-2 sm:px-4 py-3 sm:py-4 pb-24 space-y-4"
-          style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 12px)' }}
+          style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
         >
           {listTopControlsNode}
           {activeTab === 'chaines' ? (
@@ -6288,7 +6328,23 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
         isOpen={showShapeRecorder}
         onClose={() => setShowShapeRecorder(false)}
         onSendShapedVideo={async ({ blob, mimeType, duration, shapeId, fileName }) => {
-          const videoFile = new File([blob], fileName, { type: mimeType || 'video/webm' });
+          const cleanMime = (mimeType || blob.type || 'video/mp4').split(';')[0].trim().toLowerCase();
+          const finalMime = cleanMime.includes('mp4')
+            ? 'video/mp4'
+            : cleanMime.includes('quicktime')
+              ? 'video/quicktime'
+              : 'video/webm';
+          const safeExt = finalMime === 'video/mp4' ? 'mp4' : finalMime === 'video/quicktime' ? 'mov' : 'webm';
+          const safeFileName = fileName.replace(/\.[^/.]+$/, '') + `.${safeExt}`;
+          let detachedBlob: Blob = blob;
+          try {
+            const buf = await blob.arrayBuffer();
+            detachedBlob = new Blob([buf], { type: finalMime });
+          } catch {
+            detachedBlob = blob.slice(0, blob.size, finalMime);
+          }
+          const videoFile = new File([detachedBlob], safeFileName, { type: finalMime });
+          showMsgToast("Envoi de l'audio-vidéo en cours...");
           await uploadAndSendMediaFile({
             file: videoFile,
             mediaKind: 'video',

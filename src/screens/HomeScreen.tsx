@@ -76,7 +76,7 @@ interface HomeScreenProps {
   onSubTabChange?: (tab: HomeSubTab) => void;
   onSelectService: (serviceId: string) => void;
   onOpenPublish: () => void;
-  onOpenVideoFeed?: (videoIndex?: number) => void;
+  onOpenVideoFeed?: (videoIndex?: number, selectedVideo?: VideoItem) => void;
   onOpenLiveBroadcast?: () => void;
   onOpenLiveStream?: (live: LiveStreamItem) => void;
   onOpenUserProfile?: (userId: string, initialTab?: 'all' | 'products') => void;
@@ -1387,7 +1387,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   onMouseEnter={() => triggerGridPreview(idx)}
                   onClick={() => {
                     stopAllGridPreviews();
-                    if (onOpenVideoFeed) onOpenVideoFeed(idx);
+                    if (onOpenVideoFeed) onOpenVideoFeed(idx, vid);
                   }}
                   className={`audis-media-overlay group relative aspect-[9/16] rounded-2xl overflow-hidden bg-zinc-900 border shadow-lg cursor-pointer transition-all hover:scale-[1.01] ${
                     isPreviewActive ? 'border-blue-500/80 ring-1 ring-blue-500/40' : 'border-zinc-800/80 hover:border-blue-500/60'

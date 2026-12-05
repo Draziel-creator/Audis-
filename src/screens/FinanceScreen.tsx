@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   ArrowLeft, 
   ShieldCheck, 
@@ -27,7 +27,10 @@ import {
   Video,
   XCircle,
   WifiOff,
-  RefreshCw
+  RefreshCw,
+  Zap,
+  Heart,
+  MessageSquare
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
@@ -69,6 +72,16 @@ import {
 } from '../services/subscriptionService';
 import { SubscriptionModalContext } from '../components/SubscriptionModal';
 import WatermarkPreviewModal from '../components/WatermarkPreviewModal';
+import {
+  getMyMedia,
+  getBoostStatus,
+  WorkerMyMediaItem
+} from '../services/workerService';
+import { getWorkerMediaUrl } from '../services/r2StorageService';
+import {
+  triggerBoostOwnerNotifications,
+  BoostStatNotifItem
+} from '../services/notificationService';
 
 const USE_BANK_SYSTEM = false;
 
@@ -95,6 +108,12 @@ export const FinanceScreen: React.FC<FinanceScreenProps> = ({
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [myServices, setMyServices] = useState<ServiceItem[]>([]);
   const [serviceViews, setServiceViews] = useState<ServiceViewRecord[]>([]);
+  const [myWorkerVideos, setMyWorkerVideos] = useState<WorkerMyMediaItem[]>([]);
+  const [workerBoostRecords, setWorkerBoostRecords] = useState<any[]>([]);
+  const [workerBoostAllActive, setWorkerBoostAllActive] = useState(false);
+  const [boostsLoading, setBoostsLoading] = useState(false);
+  const [boostFilter, setBoostFilter] = useState<'all' | 'active' | 'expired'>('all');
+  const boostNotifSignatureRef = useRef<string>('');
   const [userSub, setUserSub] = useState<SubscriptionRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [offlineError, setOfflineError] = useState(false);
@@ -292,6 +311,42 @@ export const FinanceScreen: React.FC<FinanceScreenProps> = ({
     };
   }, [currentUser?.uid]);
 
+  // Fetch owner's Worker videos & boost status (available to ALL users, PRO or non-PRO)
+  useEffect(() => {
+    if (!currentUser?.uid) {
+      setMyWorkerVideos([]);
+      setWorkerBoostRecords([]);
+      setWorkerBoostAllActive(false);
+      setBoostsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setBoostsLoading(true);
+    Promise.all([
+      getMyMedia(currentUser.uid).catch(() => [] as WorkerMyMediaItem[]),
+      getBoostStatus(currentUser.uid).catch(() => ({
+        boosted: false,
+        single: false,
+        all: false,
+        boosts: [] as any[]
+      }))
+    ])
+      .then(([mediaList, boostStatus]) => {
+        if (cancelled) return;
+        setMyWorkerVideos(Array.isArray(mediaList) ? mediaList : []);
+        setWorkerBoostRecords(Array.isArray(boostStatus?.boosts) ? boostStatus.boosts : []);
+        setWorkerBoostAllActive(Boolean(boostStatus?.all));
+      })
+      .finally(() => {
+        if (!cancelled) setBoostsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.uid, reloadNonce]);
+
   // Strictly Pro badge only (never business accountType)
   const hasProBadge = Boolean(
     userProfile?.isPro || userProfile?.isPremium || hasActiveLivePro(userSub, userProfile)
@@ -350,6 +405,189 @@ export const FinanceScreen: React.FC<FinanceScreenProps> = ({
 
   const totalViewsFromServices = serviceViewStats.reduce((sum, item) => sum + item.views, 0);
   const totalProductViews = Math.max(serviceViews.length, totalViewsFromServices);
+
+  // Boosted products & videos statistics (unlocked for ALL users — PRO and non-PRO)
+  const boostedItems = useMemo(() => {
+    const now = Date.now();
+    const list: Array<
+      BoostStatNotifItem & {
+        endMs: number;
+        startMs: number;
+        videoUrl?: string;
+        boostLabel?: string;
+      }
+    > = [];
+
+    // 1. Boosted or previously-boosted products/services
+    const ordersByService = new Map<string, number>();
+    activeSales.forEach((o) => {
+      const sid = o.serviceId || o.productId;
+      if (!sid) return;
+      ordersByService.set(sid, (ordersByService.get(sid) || 0) + 1);
+    });
+
+    myServices.forEach((srv) => {
+      const raw = srv as any;
+      const hasBoostMeta = Boolean(
+        srv.isBoosted ||
+          raw.boostIsActive ||
+          raw.boostStartDate ||
+          raw.boostEndDate ||
+          raw.boostUntil ||
+          raw.boostDays
+      );
+      if (!hasBoostMeta) return;
+
+      const endMs = getMsFromTimestamp(raw.boostEndDate || raw.boostUntil);
+      const startMs = getMsFromTimestamp(raw.boostStartDate);
+      const isActive = endMs > 0 ? endMs > now : Boolean(raw.boostIsActive || srv.isBoosted);
+      const daysLeft = endMs > now ? Math.max(1, Math.ceil((endMs - now) / 86400000)) : 0;
+      const views = Math.max(
+        Number(srv.viewCount || 0),
+        Number(srv.viewsCount || 0),
+        eventsByServiceMap.get(srv.id) || 0
+      );
+      const likes = Number(
+        raw.likesCount ?? raw.likeCount ?? raw.likes ?? raw.favoritesCount ?? 0
+      );
+      const commentsOrOrders = ordersByService.get(srv.id) || 0;
+      const rawImg = srv.imageUrl || srv.images?.[0] || raw.imageKeys?.[0] || '';
+      const imageUrl = rawImg ? getWorkerMediaUrl(rawImg, currentUser?.uid) : undefined;
+
+      list.push({
+        id: srv.id,
+        kind: 'product',
+        title: srv.title || 'Produit boosté',
+        imageUrl,
+        views,
+        likes,
+        commentsOrOrders,
+        isActive,
+        daysLeft,
+        endDateIso: endMs > 0 ? new Date(endMs).toISOString().slice(0, 10) : undefined,
+        endMs,
+        startMs,
+        boostLabel: raw.boostDays ? `${raw.boostDays}j` : undefined
+      });
+    });
+
+    // 2. Boosted or previously-boosted Worker videos/reels
+    const workerBoostByMediaId = new Map<string, any>();
+    workerBoostRecords.forEach((b) => {
+      const mid = b?.mediaId || b?.videoId || b?.targetId || b?.id;
+      if (mid) workerBoostByMediaId.set(String(mid), b);
+    });
+
+    const profileBoostEndMs = getMsFromTimestamp(
+      (userProfile as any)?.boostEndDate || (userProfile as any)?.boostUntil
+    );
+    const hasWholeAccountBoost =
+      workerBoostAllActive ||
+      Boolean(
+        (userProfile as any)?.boostIsActive &&
+          ((userProfile as any)?.boostScope === 'all' ||
+            (userProfile as any)?.boostType === 'all' ||
+            (userProfile as any)?.boostType === 'account') &&
+          (profileBoostEndMs === 0 || profileBoostEndMs > now)
+      );
+
+    myWorkerVideos.forEach((vid) => {
+      const kindLower = String(vid.kind || '').toLowerCase();
+      const isVideoLike =
+        !kindLower ||
+        kindLower.includes('video') ||
+        kindLower.includes('reel') ||
+        kindLower.includes('short');
+      if (!isVideoLike) return;
+
+      const matchedBoost =
+        workerBoostByMediaId.get(String(vid.mediaId || '')) ||
+        workerBoostByMediaId.get(String(vid.id || ''));
+
+      const hasBoostMeta = Boolean(
+        vid.isBoosted ||
+          vid.isProBoosted ||
+          vid.boostedUntil ||
+          matchedBoost ||
+          hasWholeAccountBoost
+      );
+      if (!hasBoostMeta) return;
+
+      const endMs = getMsFromTimestamp(
+        vid.boostedUntil ||
+          matchedBoost?.expiresAt ||
+          matchedBoost?.boostedUntil ||
+          matchedBoost?.boostEndDate ||
+          matchedBoost?.endDate ||
+          (hasWholeAccountBoost ? profileBoostEndMs : 0)
+      );
+      const startMs = getMsFromTimestamp(
+        matchedBoost?.createdAt || matchedBoost?.startDate || vid.createdAt
+      );
+      const isActive =
+        endMs > 0
+          ? endMs > now
+          : Boolean(vid.isBoosted || vid.isProBoosted || matchedBoost?.active || hasWholeAccountBoost);
+      const daysLeft = endMs > now ? Math.max(1, Math.ceil((endMs - now) / 86400000)) : 0;
+      const vidId = vid.mediaId || vid.id;
+      const rawThumb = (vid as any).thumbnailUrl || (vid as any).thumbnailKey || '';
+      const imageUrl = rawThumb ? getWorkerMediaUrl(rawThumb, currentUser?.uid) : undefined;
+
+      list.push({
+        id: vidId,
+        kind: 'video',
+        title: (vid.title || vid.caption || 'Vidéo Réel boostée').trim(),
+        imageUrl,
+        videoUrl: vid.url || undefined,
+        views: Number(vid.viewCount || 0),
+        likes: Number(vid.likeCount || 0),
+        commentsOrOrders: Number(vid.commentCount || 0),
+        isActive,
+        daysLeft,
+        endDateIso: endMs > 0 ? new Date(endMs).toISOString().slice(0, 10) : undefined,
+        endMs,
+        startMs,
+        boostLabel: matchedBoost?.days ? `${matchedBoost.days}j` : undefined
+      });
+    });
+
+    return list.sort((a, b) => {
+      if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+      if (b.views !== a.views) return b.views - a.views;
+      return b.endMs - a.endMs;
+    });
+  }, [
+    myServices,
+    myWorkerVideos,
+    workerBoostRecords,
+    workerBoostAllActive,
+    activeSales,
+    eventsByServiceMap,
+    currentUser?.uid,
+    userProfile
+  ]);
+
+  const activeBoostsCount = boostedItems.filter((b) => b.isActive).length;
+  const expiredBoostsCount = boostedItems.length - activeBoostsCount;
+  const totalBoostViews = boostedItems.reduce((sum, b) => sum + b.views, 0);
+  const totalBoostLikes = boostedItems.reduce((sum, b) => sum + b.likes, 0);
+  const totalBoostEngagement = boostedItems.reduce((sum, b) => sum + b.commentsOrOrders, 0);
+  const filteredBoostedItems = boostedItems.filter((item) => {
+    if (boostFilter === 'active') return item.isActive;
+    if (boostFilter === 'expired') return !item.isActive;
+    return true;
+  });
+
+  // Notify boost owner (daily active summary + one-time expired notice, PRO & non-PRO)
+  useEffect(() => {
+    if (!currentUser?.uid || boostedItems.length === 0) return;
+    const sig = boostedItems
+      .map((i) => `${i.kind}:${i.id}:${i.isActive ? 1 : 0}:${i.views}:${i.likes}:${i.commentsOrOrders}`)
+      .join('|');
+    if (boostNotifSignatureRef.current === sig) return;
+    boostNotifSignatureRef.current = sig;
+    triggerBoostOwnerNotifications(boostedItems);
+  }, [currentUser?.uid, boostedItems]);
   const totalOrdersReceived = activeSales.length;
   const conversionRatePct = totalProductViews > 0
     ? Math.min(100, (totalOrdersReceived / totalProductViews) * 100)
@@ -669,7 +907,10 @@ export const FinanceScreen: React.FC<FinanceScreenProps> = ({
   return (
     <div className="min-h-screen bg-zinc-950 pb-28 text-zinc-100">
       {/* Top Header Edge-to-Edge */}
-      <header className="sticky top-0 z-30 w-full backdrop-blur-xl bg-zinc-950/90 border-b border-zinc-800 px-4 py-3.5 flex items-center justify-between">
+      <header
+        className="sticky top-0 z-30 w-full backdrop-blur-xl bg-zinc-950/90 border-b border-zinc-800 px-4 pb-3.5 flex items-center justify-between"
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 14px)' }}
+      >
         <button
           onClick={onBack}
           className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-850 text-zinc-300 hover:text-white transition-colors cursor-pointer flex items-center gap-2 text-xs font-semibold"
@@ -725,6 +966,207 @@ export const FinanceScreen: React.FC<FinanceScreenProps> = ({
             Statistiques réelles de ta boutique (vues, provenance des commandes, conversion) et suivi direct de toutes tes ventes et achats.
           </p>
         </div>
+
+        {/* ============================================================
+            MES BOOSTS & STATISTIQUES (ACCESSIBLE À TOUS — PRO & NON-PRO)
+            ============================================================ */}
+        <section className="rounded-3xl border border-amber-400/25 bg-zinc-900/80 p-4 sm:p-5 space-y-4 shadow-lg shadow-black/20">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-amber-400 text-[10px] font-black uppercase tracking-wider">
+                <Zap size={12} className="fill-amber-400" />
+                <span>Boosts &amp; Performances</span>
+              </div>
+              <h2 className="text-sm sm:text-base font-black text-white leading-tight">
+                Statistiques des produits &amp; vidéos boostés
+              </h2>
+              <p className="text-[11px] text-zinc-400 leading-snug">
+                Suis en direct les vues, j&apos;aime, commandes et commentaires de tes boosts, même sans compte PRO.
+              </p>
+            </div>
+            {onOpenSubscription && (
+              <button
+                type="button"
+                onClick={() => onOpenSubscription({ initialPack: 'boost' })}
+                className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-[11px] font-black flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Zap size={12} />
+                <span>Booster</span>
+              </button>
+            )}
+          </div>
+
+          {/* Summary KPIs */}
+          <div className="grid grid-cols-4 gap-2">
+            <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-center">
+              <span className="text-[9px] font-bold uppercase text-zinc-400 block">Actifs</span>
+              <span className="text-base font-black text-amber-400 tabular-nums">
+                {activeBoostsCount}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-center">
+              <span className="text-[9px] font-bold uppercase text-zinc-400 block">Vues</span>
+              <span className="text-base font-black text-white tabular-nums">
+                {totalBoostViews}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-center">
+              <span className="text-[9px] font-bold uppercase text-zinc-400 block">J&apos;aime</span>
+              <span className="text-base font-black text-rose-400 tabular-nums">
+                {totalBoostLikes}
+              </span>
+            </div>
+            <div className="p-2.5 rounded-2xl bg-zinc-950/90 border border-zinc-800 text-center">
+              <span className="text-[9px] font-bold uppercase text-zinc-400 block">Cmd/Com</span>
+              <span className="text-base font-black text-emerald-400 tabular-nums">
+                {totalBoostEngagement}
+              </span>
+            </div>
+          </div>
+
+          {/* Filter controls */}
+          {boostedItems.length > 0 && (
+            <div className="flex items-center gap-1.5 text-[11px] font-bold">
+              {(
+                [
+                  { id: 'all', label: `Tous (${boostedItems.length})` },
+                  { id: 'active', label: `Actifs (${activeBoostsCount})` },
+                  { id: 'expired', label: `Expirés (${expiredBoostsCount})` }
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setBoostFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+                    boostFilter === tab.id
+                      ? 'bg-amber-400/15 border-amber-400/50 text-amber-300'
+                      : 'bg-zinc-950/70 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Boosted items list */}
+          {boostsLoading && boostedItems.length === 0 ? (
+            <div className="space-y-2">
+              {[1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-16 rounded-2xl bg-zinc-950/80 border border-zinc-800 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : boostedItems.length === 0 ? (
+            <div className="p-4 rounded-2xl bg-zinc-950/80 border border-dashed border-zinc-800 text-center space-y-2.5">
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Tu n&apos;as encore aucun produit ni aucune vidéo boostée. Dès que tu lances un boost, ses vues, j&apos;aime, commandes et alertes d&apos;expiration s&apos;afficheront ici.
+              </p>
+              {onOpenSubscription && (
+                <button
+                  type="button"
+                  onClick={() => onOpenSubscription({ initialPack: 'boost' })}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-black cursor-pointer transition-colors"
+                >
+                  <Zap size={13} />
+                  <span>Lancer mon premier boost</span>
+                </button>
+              )}
+            </div>
+          ) : filteredBoostedItems.length === 0 ? (
+            <div className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800 text-center text-xs text-zinc-400">
+              Aucun boost dans cette catégorie.
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
+              {filteredBoostedItems.map((item) => {
+                const isClickableProduct = item.kind === 'product' && Boolean(onOpenService);
+                return (
+                  <div
+                    key={`${item.kind}_${item.id}`}
+                    onClick={() => {
+                      if (isClickableProduct) onOpenService?.(item.id);
+                    }}
+                    className={`p-3 rounded-2xl bg-zinc-950/90 border border-zinc-800 flex items-center gap-3 ${
+                      isClickableProduct ? 'hover:border-amber-400/40 cursor-pointer transition-colors' : ''
+                    }`}
+                  >
+                    {/* Thumbnail */}
+                    <div className="w-12 h-12 rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800 shrink-0 flex items-center justify-center relative">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : item.kind === 'video' ? (
+                        <Video size={18} className="text-amber-400" />
+                      ) : (
+                        <ShoppingBag size={18} className="text-blue-400" />
+                      )}
+                    </div>
+
+                    {/* Details & Metrics */}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white truncate">
+                          {item.title}
+                        </span>
+                        <span
+                          className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-black ${
+                            item.isActive
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                              : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
+                          }`}
+                        >
+                          {item.isActive
+                            ? item.daysLeft > 0
+                              ? `Actif • ${item.daysLeft}j`
+                              : 'Actif'
+                            : 'Expiré'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] text-zinc-400 tabular-nums">
+                        <span className="text-[10px] font-bold uppercase text-amber-300/90">
+                          {item.kind === 'video' ? 'Vidéo' : 'Produit'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-zinc-200 font-semibold">
+                          <Eye size={11} className="text-blue-400" />
+                          {item.views}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-zinc-200 font-semibold">
+                          <Heart size={11} className="text-rose-400" />
+                          {item.likes}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-zinc-200 font-semibold">
+                          {item.kind === 'video' ? (
+                            <MessageSquare size={11} className="text-emerald-400" />
+                          ) : (
+                            <ShoppingBag size={11} className="text-emerald-400" />
+                          )}
+                          {item.commentsOrOrders} {item.kind === 'video' ? 'comm.' : 'cmd'}
+                        </span>
+                        {!item.isActive && item.endDateIso && (
+                          <span className="text-[10px] text-zinc-500">
+                            Fin : {item.endDateIso}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {isClickableProduct && (
+                      <ChevronRight size={16} className="text-zinc-500 shrink-0" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* ============================================================
             BLOC STATS SAAS (UNIQUEMENT CE BLOC EST FLOUTÉ SI NON PRO)

@@ -743,7 +743,7 @@ export const ServiceDetailScreen: React.FC<ServiceDetailScreenProps> = ({
       {/* Top Navigation Bar floating over image */}
       <div 
         className="audis-media-overlay fixed top-0 left-0 right-0 md:left-20 lg:left-60 z-40 max-w-md sm:max-w-2xl md:max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between pointer-events-none"
-        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 12px)' }}
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
       >
         <button
           onClick={onBack}

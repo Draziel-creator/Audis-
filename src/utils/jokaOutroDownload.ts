@@ -8,6 +8,10 @@
 
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import {
+  getNativeAudisDownloadPlugin,
+  saveBlobNativelyOrBrowser
+} from './mediaDownload';
 
 export interface JokaDownloadOptions {
   videoUrl: string;
@@ -76,18 +80,8 @@ function getVideoExtForMime(mime: string): string {
   return 'webm';
 }
 
-function triggerBlobSave(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }, 1500);
+async function triggerBlobSave(blob: Blob, filename: string, fallbackRemoteUrl?: string): Promise<void> {
+  await saveBlobNativelyOrBrowser(blob, filename, 'video', fallbackRemoteUrl);
 }
 
 async function readVideoDurationSec(blob: Blob): Promise<number> {
@@ -534,6 +528,21 @@ export async function downloadVideoWithOptionalOutro(options: JokaDownloadOption
 
   onProgress?.(5, 'Téléchargement de la vidéo...');
 
+  const nativeDl = getNativeAudisDownloadPlugin();
+
+  // On Android APK without outro signature, stream straight from URL into MediaStore (Movies/AUDIS)
+  if (nativeDl && !includeSignature && /^https?:\/\//i.test(videoUrl)) {
+    onProgress?.(35, 'Enregistrement dans la galerie...');
+    await nativeDl.downloadMedia({
+      url: videoUrl,
+      fileName: `${safeFileBase}_audis.mp4`,
+      mimeType: 'video/mp4',
+      kind: 'video'
+    });
+    onProgress?.(100, 'Vidéo enregistrée dans la galerie !');
+    return;
+  }
+
   let videoBlob: Blob | null = null;
   try {
     const resp = await fetch(videoUrl, { mode: 'cors' });
@@ -549,7 +558,17 @@ export async function downloadVideoWithOptionalOutro(options: JokaDownloadOption
     if (videoBlob) {
       const ext = videoBlob.type.includes('webm') ? 'webm' : 'mp4';
       onProgress?.(100, 'Téléchargement prêt !');
-      triggerBlobSave(videoBlob, `${safeFileBase}_audis.${ext}`);
+      await triggerBlobSave(videoBlob, `${safeFileBase}_audis.${ext}`, videoUrl);
+      return;
+    }
+    if (nativeDl && /^https?:\/\//i.test(videoUrl)) {
+      await nativeDl.downloadMedia({
+        url: videoUrl,
+        fileName: `${safeFileBase}_audis.mp4`,
+        mimeType: 'video/mp4',
+        kind: 'video'
+      });
+      onProgress?.(100, 'Vidéo enregistrée dans la galerie !');
       return;
     }
     const a = document.createElement('a');
@@ -564,6 +583,17 @@ export async function downloadVideoWithOptionalOutro(options: JokaDownloadOption
   }
 
   if (!videoBlob) {
+    if (nativeDl && /^https?:\/\//i.test(videoUrl)) {
+      onProgress?.(50, 'Enregistrement dans la galerie...');
+      await nativeDl.downloadMedia({
+        url: videoUrl,
+        fileName: `${safeFileBase}_audis.mp4`,
+        mimeType: 'video/mp4',
+        kind: 'video'
+      });
+      onProgress?.(100, 'Vidéo enregistrée dans la galerie !');
+      return;
+    }
     const a = document.createElement('a');
     a.href = videoUrl;
     a.download = `${safeFileBase}_audis.mp4`;
@@ -578,8 +608,9 @@ export async function downloadVideoWithOptionalOutro(options: JokaDownloadOption
   // Case 2: Try FFmpeg WASM + local /assets/videos/outro_audis.mp4 first
   try {
     const signedMp4 = await renderAudisOutroWithFFmpeg(videoBlob, cleanHandle, onProgress);
-    onProgress?.(100, 'Vidéo signée AUDIS prête !');
-    triggerBlobSave(signedMp4, `${safeFileBase}_audis.mp4`);
+    onProgress?.(95, nativeDl ? 'Enregistrement dans la galerie...' : 'Vidéo signée AUDIS prête !');
+    await triggerBlobSave(signedMp4, `${safeFileBase}_audis.mp4`, videoUrl);
+    onProgress?.(100, nativeDl ? 'Vidéo enregistrée dans la galerie !' : 'Vidéo signée AUDIS prête !');
     return;
   } catch (ffmpegErr) {
     console.warn('[AUDIS Outro] FFmpeg WASM fallback to Canvas/MediaRecorder:', ffmpegErr);
@@ -590,8 +621,9 @@ export async function downloadVideoWithOptionalOutro(options: JokaDownloadOption
     try {
       const fallbackBlob = await renderFallbackCanvasOutro(videoBlob, cleanHandle, onProgress);
       const ext = getVideoExtForMime(fallbackBlob.type);
-      onProgress?.(100, 'Vidéo signée AUDIS prête !');
-      triggerBlobSave(fallbackBlob, `${safeFileBase}_audis.${ext}`);
+      onProgress?.(95, nativeDl ? 'Enregistrement dans la galerie...' : 'Vidéo signée AUDIS prête !');
+      await triggerBlobSave(fallbackBlob, `${safeFileBase}_audis.${ext}`, videoUrl);
+      onProgress?.(100, nativeDl ? 'Vidéo enregistrée dans la galerie !' : 'Vidéo signée AUDIS prête !');
       return;
     } catch (recErr) {
       console.warn('[AUDIS Outro] Fallback direct download:', recErr);
@@ -599,6 +631,7 @@ export async function downloadVideoWithOptionalOutro(options: JokaDownloadOption
   }
 
   const ext = videoBlob.type.includes('webm') ? 'webm' : 'mp4';
-  onProgress?.(100, 'Téléchargement prêt');
-  triggerBlobSave(videoBlob, `${safeFileBase}_audis.${ext}`);
+  onProgress?.(95, nativeDl ? 'Enregistrement dans la galerie...' : 'Téléchargement prêt');
+  await triggerBlobSave(videoBlob, `${safeFileBase}_audis.${ext}`, videoUrl);
+  onProgress?.(100, nativeDl ? 'Vidéo enregistrée dans la galerie !' : 'Téléchargement prêt');
 }

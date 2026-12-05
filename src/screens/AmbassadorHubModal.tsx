@@ -245,7 +245,10 @@ export const AmbassadorHubModal: React.FC<AmbassadorHubModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black text-white overflow-y-auto">
-      <div className="w-full max-w-md sm:max-w-xl mx-auto min-h-screen px-4 pt-4 pb-16">
+      <div
+        className="w-full max-w-md sm:max-w-xl mx-auto min-h-screen px-4 pb-16"
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 16px)' }}
+      >
         {!currentUser ? (
           <div className="space-y-6 pt-6 text-center">
             <div className="flex items-center">

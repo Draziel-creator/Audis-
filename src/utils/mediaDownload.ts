@@ -1,6 +1,7 @@
 /**
- * Real Media Downloader for AUDIS Messaging
- * Saves images, videos, voice notes, and documents with real Blob downloads + Capacitor native fallback.
+ * Real Media Downloader for AUDIS Messaging & Reels
+ * - On Android APK: uses native AudisDownloadPlugin (MediaStore -> Movies/AUDIS, Pictures/AUDIS, Downloads/AUDIS)
+ * - On Web / Chrome: saves cleanly via Blob + <a download>
  */
 
 export type DownloadMediaKind = 'image' | 'video' | 'audio' | 'file';
@@ -23,7 +24,7 @@ function getExtensionFromMimeOrUrl(mime: string, url: string, kind: DownloadMedi
   if (cleanMime.includes('ogg')) return 'ogg';
   if (cleanMime.includes('wav')) return 'wav';
   if (cleanMime.includes('aac') || cleanMime.includes('m4a')) return 'm4a';
-  if (cleanMime.includes('webm')) return kind === 'video' ? 'webm' : 'webm';
+  if (cleanMime.includes('webm')) return 'webm';
   if (cleanMime.includes('pdf')) return 'pdf';
 
   try {
@@ -44,9 +45,9 @@ function getExtensionFromMimeOrUrl(mime: string, url: string, kind: DownloadMedi
 function getSuccessLabel(kind: DownloadMediaKind): string {
   switch (kind) {
     case 'image':
-      return 'Image enregistrée';
+      return 'Image enregistrée dans la galerie';
     case 'video':
-      return 'Vidéo enregistrée';
+      return 'Vidéo enregistrée dans la galerie';
     case 'audio':
       return 'Audio enregistré';
     default:
@@ -59,7 +60,7 @@ function isAllowedMediaUrl(url: string): boolean {
   return /^(https?:|blob:|data:)/i.test(url.trim());
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
+export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -70,6 +71,73 @@ function blobToBase64(blob: Blob): Promise<string> {
     reader.onerror = () => reject(reader.error || new Error('Conversion base64 échouée'));
     reader.readAsDataURL(blob);
   });
+}
+
+export function getNativeAudisDownloadPlugin(): {
+  downloadMedia: (opts: {
+    url?: string;
+    base64?: string;
+    fileName?: string;
+    mimeType?: string;
+    kind?: DownloadMediaKind;
+  }) => Promise<{ ok?: boolean; path?: string; uri?: string }>;
+} | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as any)?.Capacitor;
+  if (!cap?.isNativePlatform?.()) return null;
+  const plugin = cap?.Plugins?.AudisDownload;
+  return plugin && typeof plugin.downloadMedia === 'function' ? plugin : null;
+}
+
+export async function saveBlobNativelyOrBrowser(
+  blob: Blob,
+  fileName: string,
+  kind: DownloadMediaKind = 'video',
+  fallbackRemoteUrl?: string
+): Promise<boolean> {
+  const nativeDl = getNativeAudisDownloadPlugin();
+  if (nativeDl) {
+    // Prefer direct streaming when file is large (> 24 MB) to avoid WebView bridge base64 OOM
+    if (blob.size <= 24 * 1024 * 1024) {
+      try {
+        const base64 = await blobToBase64(blob);
+        await nativeDl.downloadMedia({
+          base64,
+          fileName,
+          mimeType: (blob.type || 'video/mp4').split(';')[0].trim(),
+          kind
+        });
+        return true;
+      } catch (err) {
+        console.warn('[AUDIS Download] Native base64 save failed, trying URL stream:', err);
+      }
+    }
+    if (fallbackRemoteUrl && /^https?:\/\//i.test(fallbackRemoteUrl)) {
+      await nativeDl.downloadMedia({
+        url: fallbackRemoteUrl,
+        fileName,
+        mimeType: (blob.type || 'video/mp4').split(';')[0].trim(),
+        kind
+      });
+      return true;
+    }
+  }
+
+  // Standard Chrome / Web browser Blob download
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  setTimeout(() => {
+    try {
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(objectUrl);
+    } catch {}
+  }, 2500);
+  return true;
 }
 
 export async function downloadChatMedia(params: {
@@ -83,7 +151,34 @@ export async function downloadChatMedia(params: {
     return { ok: false, label: '', error: 'Lien média invalide pour le téléchargement.' };
   }
 
+  const safePrefix =
+    kind === 'image'
+      ? 'AUDIS_image'
+      : kind === 'video'
+      ? 'AUDIS_video'
+      : kind === 'audio'
+      ? 'AUDIS_audio'
+      : 'AUDIS_fichier';
+
   try {
+    // 1. Native Android APK direct streaming into MediaStore (gallery / downloads) — works for ANY video size!
+    const nativeDl = getNativeAudisDownloadPlugin();
+    if (nativeDl && /^https?:\/\//i.test(url.trim())) {
+      const ext = getExtensionFromMimeOrUrl('', url, kind);
+      const resolvedName =
+        fileName && fileName.trim()
+          ? fileName.trim().startsWith('AUDIS_')
+            ? fileName.trim()
+            : `AUDIS_${fileName.trim()}`
+          : `${safePrefix}_${Date.now()}.${ext}`;
+      await nativeDl.downloadMedia({
+        url: url.trim(),
+        fileName: resolvedName,
+        kind
+      });
+      return { ok: true, label: getSuccessLabel(kind) };
+    }
+
     const res = await fetch(url, { mode: 'cors' }).catch(() => fetch(url));
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
@@ -95,14 +190,6 @@ export async function downloadChatMedia(params: {
     }
 
     const ext = getExtensionFromMimeOrUrl(blob.type, url, kind);
-    const safePrefix =
-      kind === 'image'
-        ? 'AUDIS_image'
-        : kind === 'video'
-        ? 'AUDIS_video'
-        : kind === 'audio'
-        ? 'AUDIS_audio'
-        : 'AUDIS_fichier';
     const resolvedName =
       fileName && fileName.trim()
         ? fileName.trim().startsWith('AUDIS_')
@@ -110,38 +197,7 @@ export async function downloadChatMedia(params: {
           : `AUDIS_${fileName.trim()}`
         : `${safePrefix}_${Date.now()}.${ext}`;
 
-    // Native Capacitor APK save into AUDIS directory if plugin is present
-    const capFs = (window as any)?.Capacitor?.Plugins?.Filesystem;
-    if (capFs && typeof capFs.writeFile === 'function') {
-      try {
-        const base64Data = await blobToBase64(blob);
-        await capFs.writeFile({
-          path: `AUDIS/${resolvedName}`,
-          data: base64Data,
-          directory: 'DOCUMENTS',
-          recursive: true
-        });
-        return { ok: true, label: getSuccessLabel(kind) };
-      } catch (capErr) {
-        console.warn('Capacitor Filesystem fallback to browser download:', capErr);
-      }
-    }
-
-    // Standard Web / Mobile WebView Blob anchor download
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = resolvedName;
-    anchor.style.display = 'none';
-    document.body.appendChild(anchor);
-    anchor.click();
-    setTimeout(() => {
-      try {
-        document.body.removeChild(anchor);
-        URL.revokeObjectURL(objectUrl);
-      } catch {}
-    }, 2500);
-
+    await saveBlobNativelyOrBrowser(blob, resolvedName, kind, /^https?:\/\//i.test(url) ? url : undefined);
     return { ok: true, label: getSuccessLabel(kind) };
   } catch (err: any) {
     return {

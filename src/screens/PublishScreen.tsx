@@ -664,7 +664,10 @@ export const PublishScreen: React.FC<PublishScreenProps> = ({ onBack, onPublishe
   };
 
   return (
-    <div className="flex-1 w-full max-w-md sm:max-w-2xl md:max-w-5xl lg:max-w-6xl mx-auto p-4 pb-28 md:pb-12">
+    <div
+      className="flex-1 w-full max-w-md sm:max-w-2xl md:max-w-5xl lg:max-w-6xl mx-auto px-4 pb-28 md:pb-12"
+      style={{ paddingTop: 'max(var(--safe-top, 0px), 16px)' }}
+    >
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <button

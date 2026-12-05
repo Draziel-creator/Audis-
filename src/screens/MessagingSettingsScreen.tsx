@@ -430,7 +430,7 @@ export const MessagingSettingsScreen: React.FC<MessagingSettingsScreenProps> = (
       {/* Top Header - Widen to touch mobile edges */}
       <header
         className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800 px-3 sm:px-4 py-3 flex items-center justify-between"
-        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 12px)' }}
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
       >
         <button
           type="button"

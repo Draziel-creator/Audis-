@@ -125,7 +125,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
               followers: [],
               isVerified: true,
               isPublic: true,
-              photoUrl: '/logo-audis-transparent.png',
+              photoUrl: '/favicon.png',
               createdAt: serverTimestamp()
             },
             { merge: true }
@@ -472,7 +472,7 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
             followers: [],
             isVerified: true,
             isPublic: true,
-            photoUrl: '/logo-audis-transparent.png',
+            photoUrl: '/favicon.png',
             createdAt: serverTimestamp()
           });
         }
@@ -538,7 +538,10 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
         )}
 
         {/* Channel Header */}
-        <div className="p-3.5 border-b border-zinc-800 bg-zinc-900/85 backdrop-blur-md flex items-center justify-between">
+        <div
+          className="p-3.5 border-b border-zinc-800 bg-zinc-900/85 backdrop-blur-md flex items-center justify-between"
+          style={{ paddingTop: desktopSplitMode ? undefined : 'max(var(--safe-top, 0px), 12px)' }}
+        >
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -553,10 +556,21 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
               className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-90 transition-opacity"
               title="Afficher les détails et abonnés réels de la chaîne"
             >
-              {activeChannel.photoUrl ? (
+              {isAudisOfficial ? (
+                <div className="w-9 h-9 rounded-full bg-black border-2 border-amber-500/50 overflow-hidden flex items-center justify-center shrink-0 shadow-md">
+                  <img
+                    src="/favicon.png"
+                    alt={activeChannel.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : activeChannel.photoUrl ? (
                 <img
                   src={getWorkerMediaUrl((activeChannel as any).photoKey || activeChannel.photoUrl, currentUser?.uid)}
                   alt={activeChannel.name}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = '/favicon.png';
+                  }}
                   className="w-9 h-9 rounded-full object-cover border border-zinc-700 shrink-0"
                 />
               ) : (
@@ -980,10 +994,21 @@ export const ChannelsView: React.FC<ChannelsViewProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  {ch.photoUrl ? (
+                  {ch.id === 'audis_official_channel' ? (
+                    <div className="w-12 h-12 rounded-full bg-black border-2 border-amber-500/50 overflow-hidden flex items-center justify-center shrink-0 shadow-md">
+                      <img
+                        src="/favicon.png"
+                        alt={ch.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : ch.photoUrl ? (
                     <img
                       src={getWorkerMediaUrl((ch as any).photoKey || ch.photoUrl, currentUser?.uid)}
                       alt={ch.name}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = '/favicon.png';
+                      }}
                       className="w-12 h-12 rounded-full object-cover border border-zinc-700 shrink-0"
                     />
                   ) : (

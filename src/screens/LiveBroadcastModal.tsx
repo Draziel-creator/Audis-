@@ -1056,7 +1056,10 @@ export const LiveBroadcastModal: React.FC<LiveBroadcastModalProps> = ({
          ============================================================ */}
       {step === 'setup' && (
         <>
-          <header className="h-14 px-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/80 backdrop-blur-md shrink-0">
+          <header
+            className="min-h-14 px-4 pb-3 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/80 backdrop-blur-md shrink-0"
+            style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
+          >
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
               <h2 className="text-xs font-black uppercase tracking-wider">Préparer mon Live</h2>

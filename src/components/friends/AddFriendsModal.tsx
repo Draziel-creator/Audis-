@@ -147,7 +147,8 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center px-4 pb-4"
+      style={{ paddingTop: 'max(var(--safe-top, 0px), 16px)' }}
       onClick={handleClose}
     >
       <div

@@ -1897,7 +1897,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         {/* FLOATING TRANSPARENT CONTROLS — TOP LEFT */}
         <div
           className="audis-media-overlay absolute top-3 left-3 z-30 flex items-center gap-1"
-          style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+          style={{ paddingTop: 'var(--safe-top, 0px)' }}
         >
           {onBack && (
             <button
@@ -1954,7 +1954,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         {!isPublicView && (
           <div
             className="audis-media-overlay absolute top-3 right-3 z-30 flex items-center gap-1"
-            style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+            style={{ paddingTop: 'var(--safe-top, 0px)' }}
           >
             <button
               type="button"

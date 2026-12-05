@@ -5,9 +5,10 @@
  * - Provides device-distinct identification for bi-directional call signaling & push alerts
  */
 
-import { auth, db, doc, setDoc, serverTimestamp } from '../firebase/firebase';
+import { auth, db, doc, setDoc, arrayUnion, serverTimestamp } from '../firebase/firebase';
 
 const FCM_TOKEN_STORAGE_PREFIX = 'audis_fcm_token_v2_';
+let tokenListenerAttached = false;
 
 function generateDeviceFcmToken(userId: string): string {
   const safeUid = typeof userId === 'string' ? userId : 'audis';
@@ -19,18 +20,64 @@ function generateDeviceFcmToken(userId: string): string {
   return `fcm_${cleanUid}_${randPart1}${timestamp}:APA91b${randPart2}${randPart3}`;
 }
 
+async function persistFcmToken(userId: string, token: string, isNativeReal: boolean): Promise<void> {
+  if (!token || !auth.currentUser || auth.currentUser.uid !== userId) return;
+  try {
+    const userRef = doc(db, 'users', userId);
+    await setDoc(userRef, {
+      uid: userId,
+      fcmToken: token,
+      fcmTokens: arrayUnion(token),
+      fcmNative: isNativeReal,
+      lastFcmSyncAt: serverTimestamp()
+    }, { merge: true });
+  } catch (err) {
+    console.warn('[fcmService] Firestore FCM sync note:', err);
+  }
+}
+
 export async function getOrCreateDeviceFcmToken(userId: string): Promise<string> {
   if (!userId || typeof userId !== 'string') return '';
 
+  if (typeof window !== 'undefined' && !tokenListenerAttached) {
+    tokenListenerAttached = true;
+    window.addEventListener('audis-fcm-token', (ev: Event) => {
+      const freshToken = (ev as CustomEvent<{ token?: string }>).detail?.token?.trim();
+      const uid = auth.currentUser?.uid;
+      if (freshToken && uid) {
+        try {
+          localStorage.setItem(`${FCM_TOKEN_STORAGE_PREFIX}${uid}`, freshToken);
+        } catch {}
+        void persistFcmToken(uid, freshToken, true);
+      }
+    });
+  }
+
   const storageKey = `${FCM_TOKEN_STORAGE_PREFIX}${userId}`;
   let token = '';
+  let isNativeReal = false;
 
+  // 1. Prefer real native Android FCM registration token when running inside Capacitor APK
   try {
-    const existing = localStorage.getItem(storageKey);
-    if (existing && existing.startsWith('fcm_')) {
-      token = existing;
+    const cap = typeof window !== 'undefined' ? (window as any).Capacitor : null;
+    if (cap?.isNativePlatform?.() && cap?.Plugins?.AudisPush?.getFcmToken) {
+      const res = await cap.Plugins.AudisPush.getFcmToken();
+      if (res?.token && typeof res.token === 'string' && res.token.trim().length > 20) {
+        token = res.token.trim();
+        isNativeReal = Boolean(res.native);
+        localStorage.setItem(storageKey, token);
+      }
     }
   } catch {}
+
+  if (!token) {
+    try {
+      const existing = localStorage.getItem(storageKey);
+      if (existing && existing.length > 16) {
+        token = existing;
+      }
+    } catch {}
+  }
 
   if (!token) {
     token = generateDeviceFcmToken(userId);
@@ -39,22 +86,7 @@ export async function getOrCreateDeviceFcmToken(userId: string): Promise<string>
     } catch {}
   }
 
-  // Only sync to Firestore if the authenticated user matches userId
-  if (!auth.currentUser || auth.currentUser.uid !== userId) {
-    return token;
-  }
-
-  try {
-    const userRef = doc(db, 'users', userId);
-    await setDoc(userRef, {
-      uid: userId,
-      fcmToken: token,
-      lastFcmSyncAt: serverTimestamp()
-    }, { merge: true });
-  } catch (err) {
-    console.warn('[fcmService] Firestore FCM sync note:', err);
-  }
-
+  await persistFcmToken(userId, token, isNativeReal);
   return token;
 }
 

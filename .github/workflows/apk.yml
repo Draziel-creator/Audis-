@@ -12,6 +12,20 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Restore stable debug keystore (optional secret)
+        if: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' }}
+        run: |
+          mkdir -p ~/.android
+          echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | base64 --decode > ~/.android/debug.keystore
+          echo "Restored stable debug.keystore from GitHub secret."
+
+      - name: Restore google-services.json (optional secret)
+        if: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 != '' }}
+        run: |
+          echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 --decode > android/app/google-services.json
+          echo "Restored android/app/google-services.json from GitHub secret."
+
       - name: Install deps
         run: npm install --legacy-peer-deps
       - name: Build Web
@@ -20,6 +34,18 @@ jobs:
         run: npx cap sync android
       - name: Build APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Print APK SHA-1 / SHA-256 fingerprints for Firebase
+        if: always()
+        run: |
+          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
+            echo "=== EMPREINTES SHA DE L'APK (A COPIER DANS FIREBASE CONSOLE) ==="
+            keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:" || true
+          fi
+          if [ ! -f android/app/google-services.json ]; then
+            echo "::warning::android/app/google-services.json absent - ajoutez-le pour activer Google Sign-In natif et FCM en arrière-plan."
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: AUDIS-APK

@@ -2,9 +2,19 @@
 
 @layer base {
   :root {
-    --safe-top: env(safe-area-inset-top, 0px);
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --audis-safe-top: 0px;
+    --audis-safe-bottom: 0px;
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--audis-safe-top, 0px));
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--audis-safe-bottom, 0px));
   }
+}
+
+.audis-safe-top {
+  padding-top: max(env(safe-area-inset-top, 0px), var(--audis-safe-top, 0px), 12px);
+}
+
+.audis-safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--audis-safe-bottom, 0px), 12px);
 }
 
 /* THEME SYSTEM STYLES (REAL-TIME APPLIED TO APP & SITE WITH ADAPTIVE CONTRAST) */

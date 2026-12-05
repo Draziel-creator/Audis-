@@ -1824,7 +1824,7 @@ export const CallModal: React.FC<CallModalProps> = ({
          ========================================================================= */}
       <header
         className="relative z-20 shrink-0 w-full px-4 pt-4 flex items-center justify-between"
-        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 16px)' }}
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 16px)' }}
       >
         {/* Call Timer or Status in Video Mode */}
         {callType === 'video' && callState === 'connected' ? (

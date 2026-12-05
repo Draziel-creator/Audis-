@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { WifiOff, RefreshCw } from 'lucide-react';
+import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -91,7 +91,7 @@ const checkIsMobileDevice = (): boolean => {
 
 const MainApp: React.FC = () => {
   const { currentUser, userProfile, openAuthModal } = useAuth();
-  const { isOnline, recheck } = useNetworkStatus();
+  const { isOnline, isSlow, recheck } = useNetworkStatus();
 
   // On phone / Chrome mobile -> Fullscreen video like TikTok! On PC -> Services catalog
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
@@ -1033,7 +1033,7 @@ const MainApp: React.FC = () => {
           role="status"
           aria-live="polite"
           className="audis-media-overlay fixed top-0 inset-x-0 md:left-20 lg:left-60 z-[95] px-3 py-2 bg-rose-600/95 backdrop-blur-md text-white shadow-lg flex items-center justify-center gap-2.5 text-xs font-bold"
-          style={{ paddingTop: 'max(env(safe-area-inset-top), 8px)' }}
+          style={{ paddingTop: 'max(var(--safe-top, 0px), 8px)' }}
         >
           <WifiOff size={14} className="shrink-0" />
           <span>Pas de connexion internet</span>
@@ -1047,6 +1047,18 @@ const MainApp: React.FC = () => {
             <RefreshCw size={11} />
             <span>Réessayer</span>
           </button>
+        </div>
+      )}
+
+      {isOnline && isSlow && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 -translate-x-1/2 z-[90] px-2.5 py-1 rounded-full bg-zinc-900/85 border border-amber-400/40 backdrop-blur-md text-amber-300 shadow-lg flex items-center gap-1.5 text-[10px] font-bold tracking-wide"
+          style={{ top: 'calc(max(var(--safe-top, 0px), 8px) + 6px)' }}
+        >
+          <Wifi size={11} className="shrink-0 animate-pulse" />
+          <span>Connexion faible</span>
         </div>
       )}
 
@@ -1241,10 +1253,16 @@ const MainApp: React.FC = () => {
             onSubTabChange={setHomeSubTab}
             onSelectService={(id) => handleSelectService(id, 'accueil')}
             onOpenPublish={() => setShowPublishChoice(true)}
-            onOpenVideoFeed={(idx) => {
-              setSelectedFavoriteVideo(null);
-              setDeepLinkVideoId(null);
-              setInitialVideoIndex(idx || 0);
+            onOpenVideoFeed={(idx, selectedVideo) => {
+              if (selectedVideo) {
+                setSelectedFavoriteVideo(selectedVideo);
+                setDeepLinkVideoId(selectedVideo.mediaId || selectedVideo.id || null);
+                setInitialVideoIndex(0);
+              } else {
+                setSelectedFavoriteVideo(null);
+                setDeepLinkVideoId(null);
+                setInitialVideoIndex(idx || 0);
+              }
               setActiveTab('videos');
             }}
             onOpenLiveBroadcast={() => setShowLiveBroadcast(true)}

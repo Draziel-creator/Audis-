@@ -76,7 +76,7 @@ export const PhoenixMotivationDrawer: React.FC = () => {
   return (
     <div 
       className="fixed top-0 left-0 md:left-20 lg:left-60 right-0 z-40 max-w-md mx-auto pointer-events-none"
-      style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      style={{ paddingTop: 'var(--safe-top, 0px)' }}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >

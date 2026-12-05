@@ -122,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
           : 'border-zinc-800/80'
       }`}
       style={{
-        paddingTop: 'max(env(safe-area-inset-top), 8px)',
+        paddingTop: 'max(var(--safe-top, 0px), 8px)',
         backgroundColor: `rgba(${resolvedBgRgb}, 0.94)`
       }}
     >

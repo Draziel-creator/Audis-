@@ -496,7 +496,10 @@ export const OrderCheckoutScreen: React.FC<OrderCheckoutScreenProps> = ({
   return (
     <div className="min-h-screen bg-zinc-950 pb-28">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 w-full backdrop-blur-xl bg-zinc-950/90 border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
+      <header
+        className="sticky top-0 z-30 w-full backdrop-blur-xl bg-zinc-950/90 border-b border-zinc-800 px-4 pb-3 flex items-center justify-between"
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
+      >
         <button
           onClick={onBack}
           className="p-2 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer flex items-center gap-2 text-xs font-semibold"

@@ -174,9 +174,22 @@ export const ChannelBottomSheet: React.FC<ChannelBottomSheetProps> = ({
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-5">
           {/* Channel Avatar & Info */}
           <div className="flex flex-col items-center text-center">
-            <div className="relative w-24 h-24 rounded-3xl overflow-hidden bg-gradient-to-br from-indigo-600 to-purple-800 border-2 border-zinc-700 shadow-xl flex items-center justify-center text-white text-3xl font-bold mb-3">
-              {channel.photoUrl ? (
-                <img src={channel.photoUrl} alt={channel.name} className="w-full h-full object-cover" />
+            <div className={`relative w-24 h-24 rounded-3xl overflow-hidden shadow-xl flex items-center justify-center text-white text-3xl font-bold mb-3 ${
+              isAudisOfficial
+                ? 'bg-black border-2 border-amber-500/60'
+                : 'bg-gradient-to-br from-indigo-600 to-purple-800 border-2 border-zinc-700'
+            }`}>
+              {isAudisOfficial ? (
+                <img src="/favicon.png" alt={channel.name} className="w-full h-full object-cover" />
+              ) : channel.photoUrl ? (
+                <img
+                  src={channel.photoUrl}
+                  alt={channel.name}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = '/favicon.png';
+                  }}
+                  className="w-full h-full object-cover"
+                />
               ) : (
                 channel.name.slice(0, 2).toUpperCase()
               )}

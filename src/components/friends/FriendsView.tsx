@@ -721,10 +721,10 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
         <div className="space-y-4">
           {/* Phone Contacts Discovery Button */}
           <div className="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex-1 min-w-0 space-y-0.5">
                 <h3 className="text-xs font-black text-white">Contacts du téléphone</h3>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
                   Affiche uniquement vos contacts qui ont déjà un compte AUDIS.
                 </p>
               </div>
@@ -732,13 +732,13 @@ export const FriendsView: React.FC<FriendsViewProps> = ({
                 type="button"
                 disabled={loadingContacts}
                 onClick={handleFindContacts}
-                className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 ${
+                className={`w-full sm:w-auto justify-center min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-black flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-50 ${
                   isLightTheme
                     ? 'bg-amber-50 hover:bg-amber-100 border-amber-500 text-amber-800'
                     : 'bg-zinc-900 hover:bg-zinc-800 border-amber-400/50 text-amber-400'
                 }`}
               >
-                <Smartphone size={14} />
+                <Smartphone size={14} className="shrink-0" />
                 <span>{loadingContacts ? 'Recherche...' : 'Trouver mes amis dans mes contacts'}</span>
               </button>
             </div>

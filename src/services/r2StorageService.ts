@@ -208,7 +208,13 @@ export function extractR2Key(keyOrUrl?: string): string {
     }
   }
 
-  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://') && !trimmed.startsWith('/api/') && !trimmed.startsWith('blob:') && !trimmed.startsWith('data:')) {
+  if (
+    !trimmed.startsWith('http://') &&
+    !trimmed.startsWith('https://') &&
+    !trimmed.startsWith('/') &&
+    !trimmed.startsWith('blob:') &&
+    !trimmed.startsWith('data:')
+  ) {
     return trimmed;
   }
   return '';
@@ -224,6 +230,8 @@ export function getWorkerMediaUrl(keyOrUrl?: string, viewerUserId?: string): str
   const trimmed = keyOrUrl.trim();
   if (!trimmed) return '';
   if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) return trimmed;
+  // Local static public assets (e.g. /favicon.png, /logo-audis-transparent.png) must NOT be rewritten to Worker URLs
+  if (trimmed.startsWith('/') && !trimmed.startsWith('/api/')) return trimmed;
 
   // If it's a Worker media/get URL (legacy audisfile or audisfile2) or a raw R2 key, normalize with viewerUserId
   const extractedKey = extractR2Key(trimmed);
@@ -391,24 +399,38 @@ export async function uploadMediaToWorker(params: {
   const isNativeApk =
     typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.());
 
+  const normalizeMime = (raw: string, targetKind: string): string => {
+    const base = (raw || '').split(';')[0].trim().toLowerCase();
+    if (targetKind.includes('video')) {
+      if (!base || base === 'application/octet-stream' || base === 'video/x-matroska') {
+        return originalName.toLowerCase().endsWith('.mp4') ? 'video/mp4' : 'video/webm';
+      }
+      return base;
+    }
+    if (targetKind.includes('audio') && base) return base;
+    return base || 'application/octet-stream';
+  };
+
   if (file instanceof File) {
-    contentType = file.type || contentType;
     originalName = originalName || file.name || 'media';
-    if (isNativeApk && file.size > 0 && file.size <= 75 * 1024 * 1024) {
+    contentType = normalizeMime(file.type || contentType, kind);
+    const mimeWasParameterized = Boolean(file.type && file.type !== contentType);
+    if ((isNativeApk || mimeWasParameterized) && file.size > 0 && file.size <= 75 * 1024 * 1024) {
       try {
-        // Detach Android WebView content:// File handle into memory Blob to prevent ERR_UPLOAD_FILE_CHANGED
+        // Detach Android WebView content:// handle & strip `;codecs=...` so Worker treats recorded videos identically to file-manager videos
         const buf = await file.arrayBuffer();
         uploadBlob = new Blob([buf], { type: contentType });
       } catch {
-        uploadBlob = file;
+        uploadBlob = mimeWasParameterized ? file.slice(0, file.size, contentType) : file;
       }
     } else {
       uploadBlob = file;
     }
   } else if (file instanceof Blob) {
-    contentType = file.type || contentType;
-    uploadBlob = file;
+    contentType = normalizeMime(file.type || contentType, kind);
+    uploadBlob = file.type !== contentType ? file.slice(0, file.size, contentType) : file;
   } else {
+    contentType = normalizeMime(contentType, kind);
     const bufferCopy = new Uint8Array(file).buffer;
     uploadBlob = new Blob([bufferCopy], { type: contentType });
   }

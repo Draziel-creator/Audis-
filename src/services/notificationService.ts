@@ -538,3 +538,73 @@ export function triggerDailyDiscoveryRichNotifications(params: {
     });
   }
 }
+
+export interface BoostStatNotifItem {
+  id: string;
+  kind: 'product' | 'video';
+  title: string;
+  imageUrl?: string;
+  views: number;
+  likes: number;
+  commentsOrOrders: number;
+  isActive: boolean;
+  daysLeft: number;
+  endDateIso?: string;
+}
+
+const BOOST_OWNER_NOTIF_PREFIX = 'audis_boost_owner_notif_v1_';
+
+/**
+ * Notifies the owner of boosted products or videos (PRO or non-PRO):
+ * - Once per day for active boosts with a crisp real performance summary
+ * - Once when a boost has expired with its final balance
+ */
+export function triggerBoostOwnerNotifications(items: BoostStatNotifItem[]): void {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const settings = getNotificationSettings();
+  if (!settings.system) return;
+  if (!hasNotificationPermission()) return;
+  if (isMessagingInSilenceMode()) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  for (const item of items.slice(0, 6)) {
+    const safeId = `${item.kind}_${item.id}`;
+    const targetUrl =
+      item.kind === 'video'
+        ? `/video/${encodeURIComponent(item.id)}`
+        : `/produit/${encodeURIComponent(item.id)}`;
+    const metricLabel = item.kind === 'video' ? 'comm.' : 'cmd';
+
+    if (!item.isActive) {
+      const expiredKey = `${BOOST_OWNER_NOTIF_PREFIX}expired_${safeId}_${item.endDateIso || 'end'}`;
+      if (localStorage.getItem(expiredKey)) continue;
+      try {
+        localStorage.setItem(expiredKey, '1');
+      } catch {}
+      void showRichNotification(`Boost expiré : ${item.title}`, {
+        body: `Ton boost est terminé. Bilan : ${item.views} vue(s), ${item.likes} j'aime, ${item.commentsOrOrders} ${metricLabel}.`,
+        image: item.imageUrl || undefined,
+        icon: item.imageUrl || '/favicon.png',
+        tag: `boost_exp_${safeId}`,
+        url: targetUrl,
+        ...(item.kind === 'video' ? { videoId: item.id } : { productId: item.id })
+      });
+    } else if (item.views > 0 || item.likes > 0 || item.commentsOrOrders > 0) {
+      const dailyKey = `${BOOST_OWNER_NOTIF_PREFIX}daily_${safeId}`;
+      if (localStorage.getItem(dailyKey) === today) continue;
+      try {
+        localStorage.setItem(dailyKey, today);
+      } catch {}
+      void showRichNotification(`Bilan boost : ${item.title}`, {
+        body: `${item.views} vue(s) • ${item.likes} j'aime • ${item.commentsOrOrders} ${metricLabel} (${item.daysLeft}j restant${item.daysLeft > 1 ? 's' : ''})`,
+        image: item.imageUrl || undefined,
+        icon: item.imageUrl || '/favicon.png',
+        tag: `boost_stat_${safeId}_${today}`,
+        url: targetUrl,
+        ...(item.kind === 'video' ? { videoId: item.id } : { productId: item.id })
+      });
+    }
+  }
+}
+

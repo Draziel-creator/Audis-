@@ -1,20 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pure white double-line AUDIS favicon vector ("A" flowing into bottom infinity loop) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="128dp"
-    android:height="128dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Outer "A" arch: starts on left infinity shoulder, peaks smoothly at top apex, stops with clean gap above right loop -->
     <path
+        android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.2"
+        android:strokeWidth="2.9"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M24,6 C20,14 15,24 11,31 C8,36 8,41 14,41 C20,41 23,35 24,33 C25,35 28,41 34,41 C40,41 40,36 37,31 C33,24 28,14 24,6 Z" />
+        android:pathData="M 19.6,66.8 L 42.6,22.2 C 45.2,17.2 54.8,17.2 57.4,22.2 L 75.0,57.2" />
+
+    <!-- Inner "A" arch: climbs from left inner infinity loop, peaks sharply/smoothly inside apex, sweeps into right outer infinity loop -->
     <path
+        android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="2"
+        android:strokeWidth="2.9"
         android:strokeLineCap="round"
-        android:pathData="M16.5,24 C19,22.5 29,22.5 31.5,24" />
+        android:strokeLineJoin="round"
+        android:pathData="M 24.4,70.2 L 46.8,26.8 C 48.2,24.1 51.8,24.1 53.2,26.8 L 68.4,56.6 C 69.8,59.4 71.8,61.0 74.8,62.6" />
+
+    <!-- Left-top to Right-bottom FOREGROUND ribbon (passes OVER at the infinity center crossing) -->
+    <!-- Outer top-left loop descending into outer bottom-right loop -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M24,32 a1.5,1.5 0 1,0 0.001,0" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 20.4,65.5 C 24.0,61.6 28.4,60.2 33.0,60.2 C 39.2,60.2 44.2,63.2 49.4,68.8 L 54.4,74.2 C 58.6,78.6 62.6,81.4 67.2,81.4 C 72.2,81.4 76.1,77.9 76.1,73.4 C 76.1,68.9 72.2,65.5 67.2,65.5 C 63.0,65.5 59.5,67.6 55.6,71.4" />
+
+    <!-- Inner top-left loop (starts with rounded cap at top of left loop) descending into outer bottom-right loop -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 33.2,65.5 C 37.8,65.5 41.6,68.1 45.8,72.6 L 50.8,78.0 C 55.8,83.4 60.8,86.7 67.2,86.7 C 75.3,86.7 81.4,80.8 81.4,73.4 C 81.4,66.0 75.3,60.2 67.2,60.2 C 61.0,60.2 56.0,63.1 51.0,68.3" />
+
+    <!-- Background diagonal (Right-top -> Left-bottom) LEFT HALF after passing under the crossing -->
+    <!-- Outer bottom-left loop wrapping up to join left leg of "A" -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 48.2,79.0 C 43.4,83.8 38.8,86.7 32.8,86.7 C 24.7,86.7 18.6,80.8 18.6,73.4 C 18.6,70.7 19.2,68.2 20.4,65.5" />
+
+    <!-- Inner bottom-left loop wrapping cleanly into the inner left leg of "A" -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 44.2,75.2 C 40.3,79.1 37.0,81.4 32.8,81.4 C 27.8,81.4 23.9,77.9 23.9,73.4 C 23.9,72.2 24.1,71.1 24.4,70.2" />
 </vector>

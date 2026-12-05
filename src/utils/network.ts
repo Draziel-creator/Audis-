@@ -4,17 +4,41 @@ import { MEDIA_WORKER_URL } from '../services/r2StorageService';
 export const OFFLINE_ERROR_MESSAGE =
   'Pas de connexion internet. Vérifie ta connexion et réessaie.';
 
+export type ConnectionQuality = 'online' | 'slow' | 'offline';
+
 const NETWORK_STATUS_EVENT = 'audis-network-status';
+const SLOW_LATENCY_MS = 1800;
+const REQUIRED_CONSECUTIVE_FAILURES = 2;
 
 let inflightCheck: Promise<boolean> | null = null;
 let lastCheckTimestamp = 0;
 let lastCheckResult = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
+let lastQuality: ConnectionQuality = lastCheckResult ? 'online' : 'offline';
+let consecutiveFailures = 0;
 
-export function emitNetworkStatus(online: boolean): void {
+function isBrowserReportingSlowConnection(): boolean {
+  try {
+    const conn = (navigator as any)?.connection || (navigator as any)?.mozConnection || (navigator as any)?.webkitConnection;
+    if (!conn) return false;
+    const eff = String(conn.effectiveType || '').toLowerCase();
+    if (eff === 'slow-2g' || eff === '2g') return true;
+    if (typeof conn.rtt === 'number' && conn.rtt >= 1400) return true;
+    if (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 0.35) return true;
+  } catch {}
+  return false;
+}
+
+export function emitNetworkStatus(online: boolean, quality?: ConnectionQuality): void {
+  const resolvedQuality: ConnectionQuality = quality ?? (online ? (isBrowserReportingSlowConnection() ? 'slow' : 'online') : 'offline');
   lastCheckResult = online;
+  lastQuality = resolvedQuality;
   lastCheckTimestamp = Date.now();
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(NETWORK_STATUS_EVENT, { detail: { online } }));
+    window.dispatchEvent(
+      new CustomEvent(NETWORK_STATUS_EVENT, {
+        detail: { online, slow: resolvedQuality === 'slow', quality: resolvedQuality }
+      })
+    );
   }
 }
 
@@ -43,7 +67,8 @@ export function isLikelyNetworkError(err: unknown): boolean {
   );
 }
 
-async function probeUrl(url: string, timeoutMs: number): Promise<boolean> {
+async function probeUrl(url: string, timeoutMs: number): Promise<number> {
+  const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -53,27 +78,31 @@ async function probeUrl(url: string, timeoutMs: number): Promise<boolean> {
       cache: 'no-store',
       signal: controller.signal
     });
-    return true;
+    return Date.now() - started;
   } finally {
     clearTimeout(timer);
   }
 }
 
 /**
- * Verifies real internet connectivity using navigator.onLine plus lightweight active probes.
- * Never relies solely on navigator.onLine (which can report true behind captive/disconnected Wi-Fi).
+ * Verifies real internet connectivity distinguishing 3 states:
+ * - 'online': fast / normal internet
+ * - 'slow': internet connected but weak/slow (high latency, 2G, or single transient timeout) -> stays isOnline = true!
+ * - 'offline': truly disconnected (navigator.onLine === false OR 2 consecutive total probe failures)
  */
 export async function checkRealInternetConnection(
-  timeoutMs = 3500,
+  timeoutMs = 6000,
   forceFresh = false
 ): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    emitNetworkStatus(false);
+    consecutiveFailures = REQUIRED_CONSECUTIVE_FAILURES;
+    emitNetworkStatus(false, 'offline');
     return false;
   }
 
+  const effectiveTimeout = Math.max(timeoutMs, 5000);
   const now = Date.now();
-  if (!forceFresh && now - lastCheckTimestamp < 1200) {
+  if (!forceFresh && now - lastCheckTimestamp < 2500) {
     return lastCheckResult;
   }
 
@@ -84,15 +113,28 @@ export async function checkRealInternetConnection(
   inflightCheck = (async () => {
     try {
       const ts = Date.now();
-      await Promise.any([
-        probeUrl(`${MEDIA_WORKER_URL}/?ping=${ts}`, timeoutMs),
-        probeUrl(`https://www.gstatic.com/generate_204?t=${ts}`, timeoutMs)
+      const latencyMs = await Promise.any([
+        probeUrl(`${MEDIA_WORKER_URL}/?ping=${ts}`, effectiveTimeout),
+        probeUrl(`https://www.gstatic.com/generate_204?t=${ts}`, effectiveTimeout)
       ]);
-      emitNetworkStatus(true);
+      consecutiveFailures = 0;
+      const slow = latencyMs >= SLOW_LATENCY_MS || isBrowserReportingSlowConnection();
+      emitNetworkStatus(true, slow ? 'slow' : 'online');
       return true;
     } catch {
-      emitNetworkStatus(false);
-      return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        consecutiveFailures = REQUIRED_CONSECUTIVE_FAILURES;
+        emitNetworkStatus(false, 'offline');
+        return false;
+      }
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= REQUIRED_CONSECUTIVE_FAILURES) {
+        emitNetworkStatus(false, 'offline');
+        return false;
+      }
+      // Single probe timeout while OS still reports online -> treat as weak/slow, NOT disconnected!
+      emitNetworkStatus(true, 'slow');
+      return true;
     } finally {
       inflightCheck = null;
     }
@@ -103,22 +145,24 @@ export async function checkRealInternetConnection(
 
 export function useNetworkStatus(): {
   isOnline: boolean;
+  isSlow: boolean;
+  connectionQuality: ConnectionQuality;
   checking: boolean;
   recheck: () => Promise<boolean>;
 } {
-  const [isOnline, setIsOnline] = useState<boolean>(() => {
+  const [connectionQuality, setConnectionQuality] = useState<ConnectionQuality>(() => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return false;
+      return 'offline';
     }
-    return lastCheckResult;
+    return lastQuality;
   });
   const [checking, setChecking] = useState<boolean>(false);
 
   const recheck = useCallback(async () => {
     setChecking(true);
     try {
-      const ok = await checkRealInternetConnection(3500, true);
-      setIsOnline(ok);
+      const ok = await checkRealInternetConnection(6000, true);
+      setConnectionQuality(ok ? lastQuality : 'offline');
       return ok;
     } finally {
       setChecking(false);
@@ -126,26 +170,44 @@ export function useNetworkStatus(): {
   }, []);
 
   useEffect(() => {
-    recheck();
+    // Non-intrusive initial check
+    void recheck();
 
     const handleOffline = () => {
-      emitNetworkStatus(false);
-      setIsOnline(false);
+      consecutiveFailures = REQUIRED_CONSECUTIVE_FAILURES;
+      emitNetworkStatus(false, 'offline');
+      setConnectionQuality('offline');
     };
 
     const handleOnline = () => {
-      recheck();
+      consecutiveFailures = 0;
+      void recheck();
     };
 
     const handleFocusOrVisibility = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      recheck();
+      void checkRealInternetConnection(6000, false);
     };
 
     const handleStatusEvent = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ online?: boolean }>).detail;
-      if (typeof detail?.online === 'boolean') {
-        setIsOnline(detail.online);
+      const detail = (ev as CustomEvent<{ online?: boolean; quality?: ConnectionQuality }>).detail;
+      if (detail?.quality) {
+        setConnectionQuality(detail.quality);
+      } else if (typeof detail?.online === 'boolean') {
+        setConnectionQuality(detail.online ? 'online' : 'offline');
+      }
+    };
+
+    const conn = (navigator as any)?.connection;
+    const handleConnChange = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        handleOffline();
+        return;
+      }
+      if (isBrowserReportingSlowConnection() && lastCheckResult) {
+        emitNetworkStatus(true, 'slow');
+      } else {
+        void checkRealInternetConnection(6000, true);
       }
     };
 
@@ -154,6 +216,9 @@ export function useNetworkStatus(): {
     window.addEventListener('focus', handleFocusOrVisibility);
     document.addEventListener('visibilitychange', handleFocusOrVisibility);
     window.addEventListener(NETWORK_STATUS_EVENT, handleStatusEvent as EventListener);
+    try {
+      conn?.addEventListener?.('change', handleConnChange);
+    } catch {}
 
     return () => {
       window.removeEventListener('offline', handleOffline);
@@ -161,19 +226,27 @@ export function useNetworkStatus(): {
       window.removeEventListener('focus', handleFocusOrVisibility);
       document.removeEventListener('visibilitychange', handleFocusOrVisibility);
       window.removeEventListener(NETWORK_STATUS_EVENT, handleStatusEvent as EventListener);
+      try {
+        conn?.removeEventListener?.('change', handleConnChange);
+      } catch {}
     };
   }, [recheck]);
 
-  // While offline, quietly poll every 5s so the alert banner auto-dismisses as soon as internet returns
+  // While offline or slow, quietly poll so banner/pill auto-dismisses as soon as connection stabilizes
   useEffect(() => {
-    if (isOnline) return;
+    if (connectionQuality === 'online') return;
+    const delayMs = connectionQuality === 'offline' ? 5000 : 12000;
     const interval = setInterval(() => {
-      checkRealInternetConnection(3000, true).then((ok) => {
-        if (ok) setIsOnline(true);
-      });
-    }, 5000);
+      void checkRealInternetConnection(6000, true);
+    }, delayMs);
     return () => clearInterval(interval);
-  }, [isOnline]);
+  }, [connectionQuality]);
 
-  return { isOnline, checking, recheck };
+  return {
+    isOnline: connectionQuality !== 'offline',
+    isSlow: connectionQuality === 'slow',
+    connectionQuality,
+    checking,
+    recheck
+  };
 }

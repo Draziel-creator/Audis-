@@ -379,7 +379,10 @@ export const AdminJokaScreen: React.FC<AdminJokaScreenProps> = ({ onBack }) => {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col pb-24">
-      <header className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3 flex items-center justify-between">
+      <header
+        className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 px-4 pb-3 flex items-center justify-between"
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
+      >
         <button
           type="button"
           onClick={onBack}

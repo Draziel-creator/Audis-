@@ -388,7 +388,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onOpenProfile, o
   return (
     <div
       className="flex-1 w-full max-w-md sm:max-w-xl md:max-w-5xl lg:max-w-6xl mx-auto pb-32 md:pb-12 px-4 pt-3 space-y-4"
-      style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 14px)' }}
+      style={{ paddingTop: 'max(var(--safe-top, 0px), 14px)' }}
     >
       {/* Title */}
       <div className="flex items-center justify-between pb-3 border-b border-zinc-800">

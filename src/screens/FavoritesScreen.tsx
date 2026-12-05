@@ -223,7 +223,10 @@ export const FavoritesScreen: React.FC<FavoritesScreenProps> = ({
 
   if (!currentUser) {
     return (
-      <div className="flex-1 w-full max-w-md mx-auto p-6 pt-16 text-center text-zinc-400">
+      <div
+        className="flex-1 w-full max-w-md mx-auto p-6 text-center text-zinc-400"
+        style={{ paddingTop: 'calc(var(--safe-top, 0px) + 64px)' }}
+      >
         <div className="w-16 h-16 mx-auto mb-4 rounded-3xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-rose-500 shadow-xl">
           <Heart size={28} className="fill-rose-500" />
         </div>
@@ -245,7 +248,10 @@ export const FavoritesScreen: React.FC<FavoritesScreenProps> = ({
   const totalCount = favoritedServices.length + favoritedVideos.length;
 
   return (
-    <div className="flex-1 w-full max-w-md sm:max-w-2xl md:max-w-6xl lg:max-w-7xl mx-auto pb-28 md:pb-12 px-4 pt-3 md:pt-5 md:grid md:grid-cols-12 md:gap-6 items-start space-y-4 md:space-y-0">
+    <div
+      className="flex-1 w-full max-w-md sm:max-w-2xl md:max-w-6xl lg:max-w-7xl mx-auto pb-28 md:pb-12 px-4 md:grid md:grid-cols-12 md:gap-6 items-start space-y-4 md:space-y-0"
+      style={{ paddingTop: 'max(var(--safe-top, 0px), 14px)' }}
+    >
       {/* LEFT COLUMN ON TABLET/PC: Header + Compartiments */}
       <div className="md:col-span-4 lg:col-span-3 md:sticky md:top-6 space-y-3">
         {/* Header */}

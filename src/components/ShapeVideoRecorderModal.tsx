@@ -42,11 +42,13 @@ function getSupportedVideoMimeType(): string {
   if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
     return '';
   }
+  // Prefer mp4 when supported so recorded videos match normal phone gallery videos seamlessly
   const candidates = [
-    'video/webm;codecs=vp9,opus',
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4',
     'video/webm;codecs=vp8,opus',
-    'video/webm',
-    'video/mp4'
+    'video/webm;codecs=vp9,opus',
+    'video/webm'
   ];
   for (const mime of candidates) {
     try {
@@ -54,6 +56,13 @@ function getSupportedVideoMimeType(): string {
     } catch {}
   }
   return '';
+}
+
+function getCleanVideoBaseMime(rawMime?: string): string {
+  const base = (rawMime || '').split(';')[0].trim().toLowerCase();
+  if (base.includes('mp4')) return 'video/mp4';
+  if (base.includes('quicktime')) return 'video/quicktime';
+  return 'video/webm';
 }
 
 export const ShapeVideoRecorderModal: React.FC<ShapeVideoRecorderModalProps> = ({
@@ -120,6 +129,12 @@ export const ShapeVideoRecorderModal: React.FC<ShapeVideoRecorderModalProps> = (
       setCameraError('Caméra non disponible sur cet appareil.');
       return;
     }
+    try {
+      const cap = typeof window !== 'undefined' ? (window as any).Capacitor : null;
+      if (cap?.isNativePlatform?.() && cap?.Plugins?.AudisPermissions?.requestCameraAndMic) {
+        await cap.Plugins.AudisPermissions.requestCameraAndMic();
+      }
+    } catch {}
     try {
       let stream: MediaStream;
       try {
@@ -188,14 +203,16 @@ export const ShapeVideoRecorderModal: React.FC<ShapeVideoRecorderModalProps> = (
     };
 
     rec.onstop = () => {
-      const finalMime = rec.mimeType || mime || 'video/webm';
-      const blob = new Blob(chunksRef.current, { type: finalMime });
+      const cleanMime = getCleanVideoBaseMime(rec.mimeType || mime);
+      const blob = new Blob(chunksRef.current, { type: cleanMime });
       chunksRef.current = [];
       if (blob.size > 0) {
         const url = URL.createObjectURL(blob);
         setRecordedBlob(blob);
-        setRecordedMime(finalMime);
+        setRecordedMime(cleanMime);
         setRecordedUrl(url);
+      } else {
+        setCameraError('Vidéo vide. Réessaie en enregistrant au moins 1 seconde.');
       }
       stopCameraStream();
     };
@@ -232,20 +249,24 @@ export const ShapeVideoRecorderModal: React.FC<ShapeVideoRecorderModalProps> = (
   };
 
   const handleConfirmSend = () => {
-    if (!recordedBlob || !selectedShape) return;
-    const ext = recordedMime.includes('mp4') ? 'mp4' : 'webm';
+    if (!recordedBlob || recordedBlob.size === 0 || !selectedShape) return;
+    const cleanMime = getCleanVideoBaseMime(recordedMime || recordedBlob.type);
+    const ext = cleanMime === 'video/mp4' ? 'mp4' : 'webm';
     const duration = Math.max(1, seconds || Math.round((Date.now() - startMsRef.current) / 1000));
-    onSendShapedVideo({
-      blob: recordedBlob,
-      mimeType: recordedMime,
-      duration,
-      shapeId: selectedShape.id,
-      fileName: `AUDIS_forme_${selectedShape.id}_${Date.now()}.${ext}`
-    });
+    // Clone detached blob with clean MIME (zero `;codecs=...` suffix) so Worker upload matches normal file-manager videos
+    const payloadBlob = recordedBlob.slice(0, recordedBlob.size, cleanMime);
+    const payloadShapeId = selectedShape.id;
     stopCameraStream();
     cleanupRecorded();
     setSelectedShape(null);
     onClose();
+    onSendShapedVideo({
+      blob: payloadBlob,
+      mimeType: cleanMime,
+      duration,
+      shapeId: payloadShapeId,
+      fileName: `AUDIS_forme_${payloadShapeId}_${Date.now()}.${ext}`
+    });
   };
 
   return (

@@ -784,7 +784,7 @@ export const PublishVideoScreen: React.FC<PublishVideoScreenProps> = ({
             ? 'absolute top-0 inset-x-0 bg-transparent border-transparent'
             : 'border-b border-zinc-800 bg-zinc-900/80 backdrop-blur-md'
         }`}
-        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 10px)' }}
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 10px)' }}
       >
         <button
           type="button"

@@ -197,12 +197,45 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
   const { language } = useLanguage();
   const { isOnline, recheck } = useNetworkStatus();
 
+  const REELS_CACHE_KEY = 'audis_reels_feed_cache_v1';
+  const readCachedReels = (): VideoItem[] => {
+    try {
+      const raw = localStorage.getItem(REELS_CACHE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((v) => v && (v.id || v.mediaId)) : [];
+    } catch {
+      return [];
+    }
+  };
+
   const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
-  const [videos, setVideos] = useState<VideoItem[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(initialVideoIndex);
+  const [videos, setVideos] = useState<VideoItem[]>(() => {
+    const cached = readCachedReels();
+    if (initialSelectedVideo) {
+      const targetKey = initialSelectedVideo.mediaId || initialSelectedVideo.id;
+      const filtered = cached.filter(
+        (v) => v.id !== initialSelectedVideo.id && (v.mediaId || v.id) !== targetKey
+      );
+      return [initialSelectedVideo, ...filtered];
+    }
+    return cached;
+  });
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    if (initialSelectedVideo) return 0;
+    const cached = readCachedReels();
+    if (initialVideoId && cached.length > 0) {
+      const idx = cached.findIndex((v) => v.id === initialVideoId || v.mediaId === initialVideoId);
+      if (idx >= 0) return idx;
+    }
+    return initialVideoIndex;
+  });
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    if (initialSelectedVideo) return false;
+    return readCachedReels().length === 0;
+  });
 
   // Persistent interaction maps
   const [likedMap, setLikedMap] = useState<Record<string, boolean>>({});
@@ -511,6 +544,37 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
         if (currentUser?.uid && creatorId === currentUser.uid) return true;
         return allowedFollowingSet.has(creatorId) || allowedFollowingSet.has(v.sellerId);
       });
+
+      // Recompute exact clicked video index AFTER visibility filtering so the user ALWAYS lands on the exact clicked Reel
+      if (initialSelectedVideo && activeTab === 'foryou' && !selectedHashtag) {
+        const targetCanonicalId = initialSelectedVideo.mediaId || initialSelectedVideo.id;
+        const targetR2 = initialSelectedVideo.r2Key || initialSelectedVideo.videoKey || '';
+        const postIdx = list.findIndex(
+          (v) =>
+            v.id === initialSelectedVideo.id ||
+            (v.mediaId || v.id) === targetCanonicalId ||
+            (targetR2 && (v.r2Key === targetR2 || v.videoKey === targetR2))
+        );
+        if (postIdx >= 0) {
+          targetStartIndex = postIdx;
+        } else {
+          list = [initialSelectedVideo, ...list];
+          targetStartIndex = 0;
+        }
+      } else if (initialVideoId && activeTab === 'foryou' && !selectedHashtag) {
+        const postIdx = list.findIndex(
+          (v) => v.id === initialVideoId || v.mediaId === initialVideoId
+        );
+        if (postIdx >= 0) {
+          targetStartIndex = postIdx;
+        }
+      }
+
+      if (activeTab === 'foryou' && !selectedHashtag && list.length > 0) {
+        try {
+          localStorage.setItem(REELS_CACHE_KEY, JSON.stringify(list.slice(0, 20)));
+        } catch {}
+      }
 
       setVideos(list);
       setCurrentIndex(Math.min(Math.max(0, targetStartIndex), Math.max(0, list.length - 1)));
@@ -1980,14 +2044,10 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
     );
   };
 
-  if (loading) {
+  if (loading && videos.length === 0) {
+    // Seamless instant black canvas (no "Chargement AUDIS Réels..." blocking screen)
     return (
-      <div className="audis-media-overlay fixed inset-0 md:left-20 lg:left-60 z-30 bg-black flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
-          <span className="text-xs text-zinc-400 font-semibold tracking-wider">Chargement AUDIS Réels...</span>
-        </div>
-      </div>
+      <div className="audis-media-overlay fixed inset-0 md:left-20 lg:left-60 z-30 bg-black" />
     );
   }
 
@@ -1997,7 +2057,7 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
       <div className="audis-media-overlay fixed inset-0 md:left-20 lg:left-60 z-30 bg-black flex flex-col items-center justify-center p-6 text-center select-none">
         <header
           className="absolute top-0 inset-x-0 pt-4 px-4 flex items-center justify-between z-30"
-          style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 16px)' }}
+          style={{ paddingTop: 'max(var(--safe-top, 0px), 16px)' }}
         >
           <div className="w-10" />
           <div className="flex items-center gap-6 text-sm font-bold">
@@ -2149,7 +2209,7 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
          ========================================================================= */}
       <header
         className="absolute top-0 left-0 right-0 z-40 pt-4 px-4 pb-2 flex items-center justify-between pointer-events-auto bg-gradient-to-b from-black/60 via-black/20 to-transparent"
-        style={{ paddingTop: 'max(env(safe-area-inset-top, 0px), 16px)' }}
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 16px)' }}
       >
         <div className="w-10" />
         <div className="flex items-center gap-4 text-sm font-black drop-shadow-md">

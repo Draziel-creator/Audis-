@@ -87,7 +87,10 @@ export const ReferralLandingScreen: React.FC<ReferralLandingScreenProps> = ({
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
 
       {/* Top Header */}
-      <header className="w-full max-w-md sm:max-w-lg mx-auto flex items-center justify-between pb-6 relative z-10">
+      <header
+        className="w-full max-w-md sm:max-w-lg mx-auto flex items-center justify-between pb-6 relative z-10"
+        style={{ paddingTop: 'max(var(--safe-top, 0px), 12px)' }}
+      >
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center shadow-lg shadow-blue-500/10">
             <LogoAUDIS size={24} color="#38bdf8" />
