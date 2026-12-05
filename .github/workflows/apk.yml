@@ -1,5 +1,5 @@
 name: Build APK
-on: [push]
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,28 +13,21 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Restaurer ou préparer le debug.keystore
+      - name: Restaurer le debug.keystore fixe (obligatoire)
         env:
           KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          mkdir -p "$HOME/.android"
-          if [ -n "$KEYSTORE_B64" ]; then
-            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$HOME/.android/debug.keystore"
-            echo "Restored stable debug.keystore from GitHub secret."
-          elif [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-            echo "Generated default $HOME/.android/debug.keystore for this build."
-          else
-            echo "Using existing $HOME/.android/debug.keystore."
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Secret GitHub DEBUG_KEYSTORE_BASE64 manquant ! Aucun nouveau keystore ne sera généré pour éviter de changer le SHA-1. Lance une seule fois le workflow 'Generate Fixed Keystore (Once)' dans l'onglet Actions, télécharge l'artefact AUDIS-FIXED-KEYSTORE, puis colle le contenu de debug.keystore.base64.txt dans Settings > Secrets and variables > Actions > DEBUG_KEYSTORE_BASE64."
+            exit 1
           fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$HOME/.android/debug.keystore"
+          if ! LC_ALL=C keytool -list -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android >/dev/null 2>&1; then
+            echo "::error::Le secret DEBUG_KEYSTORE_BASE64 est invalide ou corrompu (impossible de lire l'alias androiddebugkey avec storepass android). Vérifie que tu as bien copié tout le fichier debug.keystore.base64.txt."
+            exit 1
+          fi
+          echo "Keystore fixe restauré et vérifié : $HOME/.android/debug.keystore"
 
       - name: Restaurer google-services.json si présent
         env:
@@ -55,10 +48,11 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
       - name: Build APK
-        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        run: |
+          export ANDROID_USER_HOME="$HOME/.android"
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
       - name: Print APK SHA-1 / SHA-256 fingerprints for Firebase
-        if: always()
         run: |
           set -u
           APK_DIR="android/app/build/outputs/apk"
@@ -140,20 +134,27 @@ jobs:
             echo "Keystore introuvable dans ~/.android/debug.keystore (signature lue depuis l'APK)."
           fi
 
+          if [ -n "$SHA1_APK" ] && [ -n "$SHA1_KS" ] && [ "$SHA1_APK" != "$SHA1_KS" ]; then
+            echo "::error::L'APK a été signé avec un SHA-1 ($SHA1_APK) différent du keystore fixe ($SHA1_KS) !"
+            exit 1
+          fi
+
           FINAL_SHA1="${SHA1_APK:-$SHA1_KS}"
           FINAL_SHA256="${SHA256_APK:-$SHA256_KS}"
 
           echo ""
           echo "================================================================="
           echo "Chemin APK utilisé : $APK_REALPATH"
+          echo "Keystore fixe utilisé : ${KEYSTORE_PATH:-$HOME/.android/debug.keystore}"
           echo "SHA-1 : ${FINAL_SHA1}"
           echo "SHA-256 : ${FINAL_SHA256}"
           echo "================================================================="
 
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -n "$FINAL_SHA1" ] && [ -n "$FINAL_SHA256" ]; then
             {
-              echo "### Empreintes SHA de l'APK (Firebase Console)"
+              echo "### Empreintes SHA fixes de l'APK (Firebase Console)"
               echo "- **Chemin APK utilisé** : \`$APK_REALPATH\`"
+              echo "- **Keystore fixe** : \`${KEYSTORE_PATH:-$HOME/.android/debug.keystore}\`"
               echo "- **SHA-1** : \`$FINAL_SHA1\`"
               echo "- **SHA-256** : \`$FINAL_SHA256\`"
             } >> "$GITHUB_STEP_SUMMARY"
