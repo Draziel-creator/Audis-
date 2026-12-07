@@ -31,10 +31,28 @@ jobs:
 
       - name: Vérifier android/app/google-services.json (Google Sign-In & FCM)
         run: |
-          if [ ! -s android/app/google-services.json ]; then
-            echo "::error::Le fichier android/app/google-services.json est manquant ou vide dans le dépôt !"
+          EXPECTED_PATH="android/app/google-services.json"
+          if [ ! -f "$EXPECTED_PATH" ] || [ ! -s "$EXPECTED_PATH" ]; then
+            if [ -f "$EXPECTED_PATH" ]; then
+              REASON="est vide (0 octet)"
+            else
+              REASON="est absent"
+            fi
+            echo "Contenu réel de android/app/ :"
+            ls -la android/app/ 2>&1 || echo "Dossier android/app/ introuvable."
+            FOUND_FILES=$(find . -maxdepth 8 -iname "*google*service*.json" ! -path "./.git/*" ! -path "./node_modules/*" -exec sh -c 'for f; do echo "$f ($(wc -c < "$f") octets)"; done' _ {} + 2>/dev/null | sort || true)
+            if [ -n "$FOUND_FILES" ]; then
+              echo "Fichier(s) google-services détecté(s) ailleurs dans le dépôt :"
+              printf '%s\n' "$FOUND_FILES"
+              FOUND_ONELINE=$(printf '%s' "$FOUND_FILES" | tr '\n' '; ')
+              echo "::error::Le fichier $EXPECTED_PATH $REASON ! Il se trouve au mauvais endroit dans le dépôt : $FOUND_ONELINE — Déplace-le exactement à $EXPECTED_PATH."
+            else
+              echo "::error::Le fichier $EXPECTED_PATH $REASON et aucun fichier google-services*.json n'existe dans le dépôt GitHub ! Vérifie que $EXPECTED_PATH a bien été envoyé (push/upload) sur GitHub."
+            fi
             exit 1
           fi
+          FILE_SIZE=$(wc -c < "$EXPECTED_PATH" | tr -d ' ')
+          echo "Fichier trouvé : $EXPECTED_PATH ($FILE_SIZE octets)"
           node -e '
             const cfg = JSON.parse(require("fs").readFileSync("android/app/google-services.json", "utf8"));
             const pkg = cfg?.client?.[0]?.client_info?.android_client_info?.package_name;
