@@ -23,6 +23,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -370,22 +371,125 @@ public class MainActivity extends BridgeActivity {
             requestPermissionForAliases(new String[] { "camera", "microphone" }, call, "onMediaPermsResult");
         }
 
-        @PluginMethod
-        public void requestNotifications(PluginCall call) {
+        private static final String PERM_PREFS = "audis_perm_prefs";
+        private static final String KEY_NOTIF_REQUESTED = "notif_requested_once";
+
+        private boolean isNotificationPermanentlyDenied(Context ctx) {
             if (Build.VERSION.SDK_INT < 33) {
-                boolean enabled = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+                return !NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+            }
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+            SharedPreferences prefs = ctx.getSharedPreferences(PERM_PREFS, Context.MODE_PRIVATE);
+            boolean wasRequested = prefs.getBoolean(KEY_NOTIF_REQUESTED, false);
+            Activity activity = getActivity();
+            if (!wasRequested || activity == null) {
+                return false;
+            }
+            return !ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.POST_NOTIFICATIONS
+            );
+        }
+
+        @PluginMethod
+        public void checkNotifications(PluginCall call) {
+            Context ctx = getContext();
+            if (ctx == null) {
+                JSObject res = new JSObject();
+                res.put("notifications", "prompt");
+                res.put("permanentlyDenied", false);
+                call.resolve(res);
+                return;
+            }
+            if (Build.VERSION.SDK_INT < 33) {
+                boolean enabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
                 JSObject res = new JSObject();
                 res.put("notifications", enabled ? "granted" : "denied");
+                res.put("permanentlyDenied", !enabled);
                 call.resolve(res);
                 return;
             }
-            if (getPermissionState("notifications") == PermissionState.GRANTED) {
+            boolean granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+            boolean enabled = granted && NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+            boolean permDenied = !enabled && isNotificationPermanentlyDenied(ctx);
+            JSObject res = new JSObject();
+            res.put("notifications", enabled ? "granted" : (permDenied ? "denied" : "prompt"));
+            res.put("permanentlyDenied", permDenied);
+            call.resolve(res);
+        }
+
+        @PluginMethod
+        public void requestNotifications(PluginCall call) {
+            Context ctx = getContext();
+            if (ctx == null) {
                 JSObject res = new JSObject();
-                res.put("notifications", "granted");
+                res.put("notifications", "denied");
+                res.put("permanentlyDenied", false);
                 call.resolve(res);
                 return;
             }
+            if (Build.VERSION.SDK_INT < 33) {
+                boolean enabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+                JSObject res = new JSObject();
+                res.put("notifications", enabled ? "granted" : "denied");
+                res.put("permanentlyDenied", !enabled);
+                call.resolve(res);
+                return;
+            }
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+                boolean enabled = NotificationManagerCompat.from(ctx).areNotificationsEnabled();
+                JSObject res = new JSObject();
+                res.put("notifications", enabled ? "granted" : "denied");
+                res.put("permanentlyDenied", !enabled);
+                call.resolve(res);
+                return;
+            }
+            ctx.getSharedPreferences(PERM_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_NOTIF_REQUESTED, true)
+                .apply();
             requestPermissionForAlias("notifications", call, "onNotifPermResult");
+        }
+
+        @PluginMethod
+        public void openNotificationSettings(PluginCall call) {
+            Activity activity = getActivity();
+            if (activity == null) {
+                call.resolve();
+                return;
+            }
+            activity.runOnUiThread(() -> {
+                try {
+                    Intent intent;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, activity.getPackageName());
+                    } else {
+                        intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", activity.getPackageName(), null));
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(intent);
+                    JSObject res = new JSObject();
+                    res.put("opened", true);
+                    call.resolve(res);
+                } catch (Throwable err) {
+                    try {
+                        Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", activity.getPackageName(), null))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.startActivity(fallback);
+                    } catch (Throwable ignored) {}
+                    JSObject res = new JSObject();
+                    res.put("opened", false);
+                    call.resolve(res);
+                }
+            });
         }
 
         @PermissionCallback
@@ -400,8 +504,12 @@ public class MainActivity extends BridgeActivity {
         @PermissionCallback
         private void onNotifPermResult(PluginCall call) {
             if (call == null) return;
+            Context ctx = getContext();
+            boolean granted = getPermissionState("notifications") == PermissionState.GRANTED;
+            boolean permDenied = !granted && ctx != null && isNotificationPermanentlyDenied(ctx);
             JSObject res = new JSObject();
-            res.put("notifications", getPermissionState("notifications") == PermissionState.GRANTED ? "granted" : "denied");
+            res.put("notifications", granted ? "granted" : "denied");
+            res.put("permanentlyDenied", permDenied);
             call.resolve(res);
         }
     }
@@ -767,7 +875,9 @@ public class MainActivity extends BridgeActivity {
             );
             String cached = prefs.getString(AudisFirebaseMessagingService.KEY_FCM_TOKEN, "");
             try {
-                FirebaseMessaging.getInstance().getToken()
+                FirebaseMessaging fm = FirebaseMessaging.getInstance();
+                fm.setAutoInitEnabled(true);
+                fm.getToken()
                     .addOnSuccessListener(token -> {
                         String safe = token != null ? token.trim() : "";
                         if (!safe.isEmpty()) {
@@ -808,6 +918,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         extractDeepLinkFromIntent(getIntent(), false);
+        ensureDefaultNotificationChannel();
         scheduleBackgroundDailyNotifications();
 
         Window window = getWindow();
@@ -834,6 +945,24 @@ public class MainActivity extends BridgeActivity {
         setupCustomWebChromeClient();
         setupKeyboardRichContentSupport();
         setupSafeAreaInsetsBridge();
+    }
+
+    private void ensureDefaultNotificationChannel() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (manager == null) return;
+                NotificationChannel channel = new NotificationChannel(
+                    NOTIFICATION_CHANNEL_ID,
+                    "Notifications AUDIS",
+                    NotificationManager.IMPORTANCE_HIGH
+                );
+                channel.setDescription("Messages, appels, commandes, boosts et alertes AUDIS");
+                channel.enableVibration(true);
+                channel.setShowBadge(true);
+                manager.createNotificationChannel(channel);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void scheduleBackgroundDailyNotifications() {

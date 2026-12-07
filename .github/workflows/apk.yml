@@ -29,17 +29,21 @@ jobs:
           fi
           echo "Keystore fixe restauré et vérifié : $HOME/.android/debug.keystore"
 
-      - name: Restaurer google-services.json si présent
-        env:
-          GOOGLE_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+      - name: Vérifier android/app/google-services.json (Google Sign-In & FCM)
         run: |
-          if [ -n "$GOOGLE_JSON_B64" ]; then
-            mkdir -p android/app
-            printf '%s' "$GOOGLE_JSON_B64" | tr -d '\r\n ' | base64 -d > android/app/google-services.json
-            echo "Restored android/app/google-services.json from GitHub secret."
-          else
-            echo "GOOGLE_SERVICES_JSON_BASE64 non défini : build sans google-services.json secret."
+          if [ ! -s android/app/google-services.json ]; then
+            echo "::error::Le fichier android/app/google-services.json est manquant ou vide dans le dépôt !"
+            exit 1
           fi
+          node -e '
+            const cfg = JSON.parse(require("fs").readFileSync("android/app/google-services.json", "utf8"));
+            const pkg = cfg?.client?.[0]?.client_info?.android_client_info?.package_name;
+            const pid = cfg?.project_info?.project_id;
+            const oauthCount = (cfg?.client?.[0]?.oauth_client || []).length;
+            if (pkg !== "com.audis.universite") throw new Error("package_name inattendu: " + pkg);
+            if (!pid) throw new Error("project_id manquant");
+            console.log("OK android/app/google-services.json détecté — project_id=" + pid + ", package=" + pkg + ", oauth_clients=" + oauthCount + " (Google Sign-In natif + FCM activés)");
+          '
 
       - name: Install deps
         run: npm install --legacy-peer-deps
@@ -160,8 +164,24 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-          if [ ! -f android/app/google-services.json ]; then
-            echo "::warning::android/app/google-services.json absent - ajoutez-le pour activer Google Sign-In natif et FCM en arrière-plan."
+          if [ -s android/app/google-services.json ]; then
+            echo "Firebase Android (android/app/google-services.json) : ACTIVÉ (Google Sign-In natif + FCM)"
+            EXPECTED_HASH=$(node -e '
+              const cfg = JSON.parse(require("fs").readFileSync("android/app/google-services.json", "utf8"));
+              const androidClient = (cfg?.client?.[0]?.oauth_client || []).find(c => c.client_type === 1);
+              console.log((androidClient?.android_info?.certificate_hash || "").toUpperCase());
+            ' 2>/dev/null || true)
+            ACTUAL_HASH=$(printf '%s' "$FINAL_SHA1" | tr '[:lower:]' '[:upper:]' | tr -cd '0-9A-F')
+            if [ -n "$EXPECTED_HASH" ] && [ -n "$ACTUAL_HASH" ]; then
+              if [ "$EXPECTED_HASH" = "$ACTUAL_HASH" ]; then
+                echo "OK : Le SHA-1 de l'APK correspond exactement au certificate_hash de google-services.json !"
+              else
+                echo "::warning::Le SHA-1 de l'APK ($ACTUAL_HASH) diffère du certificate_hash de google-services.json ($EXPECTED_HASH). Vérifie DEBUG_KEYSTORE_BASE64."
+              fi
+            fi
+          else
+            echo "::error::android/app/google-services.json introuvable dans le dépôt !"
+            exit 1
           fi
 
           if [ -z "$FINAL_SHA1" ] || [ -z "$FINAL_SHA256" ]; then

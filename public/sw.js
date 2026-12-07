@@ -182,3 +182,38 @@ self.addEventListener('message', (event) => {
     });
   }
 });
+
+// Handle incoming background Web Push (FCM) notifications when tab/PWA is closed
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  let payload = {};
+  try {
+    payload = event.data.json();
+  } catch {
+    payload = { notification: { title: 'AUDIS', body: event.data.text() } };
+  }
+  const notif = payload.notification || {};
+  const data = payload.data || {};
+  const title = notif.title || data.title || 'AUDIS';
+  const body = notif.body || data.body || 'Nouvelle notification AUDIS';
+  const image = notif.image || data.imageUrl || undefined;
+  const icon = data.senderPhoto || notif.icon || '/favicon.png';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon,
+      badge: '/favicon.png',
+      image,
+      vibrate: [120, 60, 120],
+      tag: data.chatId ? `chat_${data.chatId}` : `audis_push_${Date.now()}`,
+      data: {
+        url: data.url || (data.chatId ? `/?chatId=${encodeURIComponent(data.chatId)}` : '/'),
+        chatId: data.chatId,
+        productId: data.productId,
+        videoId: data.videoId,
+        sellerId: data.sellerId
+      }
+    })
+  );
+});

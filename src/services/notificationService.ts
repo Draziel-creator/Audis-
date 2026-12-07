@@ -79,32 +79,140 @@ function getNativePlugins(): any {
   return cap?.Plugins || null;
 }
 
-export async function requestNotificationPermission(): Promise<boolean> {
+export type NotificationPermissionState = 'granted' | 'denied' | 'default';
+
+export interface NotificationPermissionCheckResult {
+  status: NotificationPermissionState;
+  permanentlyDenied: boolean;
+  isNative: boolean;
+}
+
+const NOTIF_PROMPT_LAST_DAY_KEY = 'audis_notif_prompt_last_day';
+const LEGACY_NOTIF_PROMPTED_KEY = 'audis_notif_permission_prompted';
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function shouldPromptNotificationToday(): boolean {
+  try {
+    const lastDay = localStorage.getItem(NOTIF_PROMPT_LAST_DAY_KEY);
+    return lastDay !== getTodayDateKey();
+  } catch {
+    return true;
+  }
+}
+
+export function markNotificationPromptedToday(): void {
+  try {
+    localStorage.setItem(NOTIF_PROMPT_LAST_DAY_KEY, getTodayDateKey());
+    localStorage.removeItem(LEGACY_NOTIF_PROMPTED_KEY);
+  } catch {}
+}
+
+export function clearNotificationDailyPromptLock(): void {
+  try {
+    localStorage.removeItem(NOTIF_PROMPT_LAST_DAY_KEY);
+    localStorage.setItem(LEGACY_NOTIF_PROMPTED_KEY, 'true');
+  } catch {}
+}
+
+export async function getNotificationPermissionStatus(): Promise<NotificationPermissionCheckResult> {
   const nativePlugins = getNativePlugins();
-  if (nativePlugins?.AudisPermissions?.requestNotifications) {
+  if (nativePlugins?.AudisPermissions?.checkNotifications) {
     try {
-      const res = await nativePlugins.AudisPermissions.requestNotifications();
-      localStorage.setItem('audis_notif_permission_prompted', 'true');
-      return res?.notifications === 'granted';
+      const res = await nativePlugins.AudisPermissions.checkNotifications();
+      const raw = String(res?.notifications || 'prompt');
+      const status: NotificationPermissionState =
+        raw === 'granted' ? 'granted' : raw === 'denied' ? 'denied' : 'default';
+      return {
+        status,
+        permanentlyDenied: Boolean(res?.permanentlyDenied),
+        isNative: true
+      };
+    } catch {
+      return { status: 'default', permanentlyDenied: false, isNative: true };
+    }
+  }
+  if (nativePlugins?.AudisPermissions?.requestNotifications) {
+    return { status: 'default', permanentlyDenied: false, isNative: true };
+  }
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return { status: 'denied', permanentlyDenied: true, isNative: false };
+  }
+  const perm = Notification.permission;
+  return {
+    status: perm === 'granted' ? 'granted' : perm === 'denied' ? 'denied' : 'default',
+    permanentlyDenied: perm === 'denied',
+    isNative: false
+  };
+}
+
+export async function openNativeNotificationSettings(): Promise<boolean> {
+  const nativePlugins = getNativePlugins();
+  if (nativePlugins?.AudisPermissions?.openNotificationSettings) {
+    try {
+      const res = await nativePlugins.AudisPermissions.openNotificationSettings();
+      return Boolean(res?.opened);
     } catch {
       return false;
     }
   }
-  if (!('Notification' in window)) return false;
+  return false;
+}
+
+export async function requestNotificationPermissionDetailed(): Promise<{
+  granted: boolean;
+  permanentlyDenied: boolean;
+}> {
+  const nativePlugins = getNativePlugins();
+  if (nativePlugins?.AudisPermissions?.requestNotifications) {
+    try {
+      const res = await nativePlugins.AudisPermissions.requestNotifications();
+      const granted = res?.notifications === 'granted';
+      if (granted) {
+        clearNotificationDailyPromptLock();
+      } else {
+        markNotificationPromptedToday();
+      }
+      return { granted, permanentlyDenied: Boolean(res?.permanentlyDenied) };
+    } catch {
+      markNotificationPromptedToday();
+      return { granted: false, permanentlyDenied: false };
+    }
+  }
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return { granted: false, permanentlyDenied: true };
+  }
   try {
     const perm = await Notification.requestPermission();
-    localStorage.setItem('audis_notif_permission_prompted', 'true');
-    return perm === 'granted';
+    const granted = perm === 'granted';
+    if (granted) {
+      clearNotificationDailyPromptLock();
+    } else {
+      markNotificationPromptedToday();
+    }
+    return { granted, permanentlyDenied: perm === 'denied' };
   } catch {
-    return false;
+    markNotificationPromptedToday();
+    return { granted: false, permanentlyDenied: Notification.permission === 'denied' };
   }
+}
+
+export async function requestNotificationPermission(): Promise<boolean> {
+  const { granted } = await requestNotificationPermissionDetailed();
+  return granted;
 }
 
 export function hasNotificationPermission(): boolean {
   if (getNativePlugins()?.AudisNotifications?.showRichNotification) {
     return true;
   }
-  if (!('Notification' in window)) return false;
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
   return Notification.permission === 'granted';
 }
 

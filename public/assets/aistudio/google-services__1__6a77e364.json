@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "794472704677",
+    "project_id": "audis-cd",
+    "storage_bucket": "audis-cd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:794472704677:android:274103c1bc1e5fd29d3b4c",
+        "android_client_info": {
+          "package_name": "com.audis.universite"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "794472704677-5rn99eqvp6vef9d0rkih04rj3pig50fs.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.audis.universite",
+            "certificate_hash": "a6b410931ef17b2da0f1597d2f9715f3e53c22ff"
+          }
+        },
+        {
+          "client_id": "794472704677-e625aktqlgi2klcs2a0ftinrrl2cpmpm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDSDft0Smc1zpsl6ZcQEbYv-ITt1sc5irs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "794472704677-e625aktqlgi2klcs2a0ftinrrl2cpmpm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

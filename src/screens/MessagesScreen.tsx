@@ -93,6 +93,7 @@ import {
   getSupportedAudioMimeType,
   getAudioExtensionForMime
 } from '../services/r2StorageService';
+import { sendFcmMessagePush } from '../services/fcmService';
 import { getStatusList, deleteWorkerMedia } from '../services/workerService';
 import { initUserPresence, formatPresenceStatus } from '../services/presenceService';
 import {
@@ -1807,6 +1808,23 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
         chatPatch[`unreadCounts.${uid}`] = increment(1);
       });
       await updateDoc(doc(db, 'chats', item.chatId), chatPatch).catch(() => {});
+      if (recipients.length > 0) {
+        const queuedChat = chats.find((c) => c.id === item.chatId);
+        void sendFcmMessagePush({
+          recipientUids: recipients,
+          chatId: item.chatId,
+          chatTitle: queuedChat?.name || undefined,
+          isGroup: queuedChat?.type === 'group',
+          senderId: currentUser.uid,
+          senderName: item.senderName || 'Membre AUDIS',
+          senderPhoto: item.senderPhoto || undefined,
+          messagePreview: item.text || fallbackOutboxLabel,
+          imageUrl:
+            item.type === 'image' && !item.viewOnce && uploadedMeta.fileUrl
+              ? uploadedMeta.fileUrl
+              : undefined
+        });
+      }
       setChats((prev) =>
         sortChatsWhatsApp(
           prev.map((c) =>
@@ -2158,6 +2176,22 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
       });
 
       await updateDoc(doc(db, 'chats', activeChatId), chatUpdatePayload);
+      if (recipientUids.length > 0 && !activeChat?.isAi) {
+        void sendFcmMessagePush({
+          recipientUids,
+          chatId: activeChatId,
+          chatTitle: activeChat?.name || undefined,
+          isGroup: activeChat?.type === 'group',
+          senderId: currentUser.uid,
+          senderName: senderDisplayName,
+          senderPhoto: senderAvatar || undefined,
+          messagePreview: textToSend || defaultPreviewLabel,
+          imageUrl:
+            customContent?.type === 'image' && !customContent?.viewOnce && customContent?.fileUrl
+              ? customContent.fileUrl
+              : undefined
+        });
+      }
       setChats((prev) =>
         sortChatsWhatsApp(
           prev.map((c) =>
@@ -3007,6 +3041,19 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
         patch[`unreadCounts.${uid}`] = increment(1);
       });
       await updateDoc(doc(db, 'chats', targetChat.id), patch);
+      if (recipients.length > 0) {
+        void sendFcmMessagePush({
+          recipientUids: recipients,
+          chatId: targetChat.id,
+          chatTitle: targetChat.name || undefined,
+          isGroup: targetChat.type === 'group',
+          senderId: currentUser.uid,
+          senderName,
+          senderPhoto: senderPhoto || undefined,
+          messagePreview: fwdLabel,
+          imageUrl: msg.type === 'image' && msg.fileUrl ? msg.fileUrl : undefined
+        });
+      }
       setChats((prev) =>
         sortChatsWhatsApp(
           prev.map((c) =>
